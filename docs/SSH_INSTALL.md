@@ -157,14 +157,31 @@ sudo bash /opt/sentinel/deploy/update.sh
 Without root:
 
 ```bash
-cd ~/sentinel
-git pull
-npm install --omit=dev
-systemctl --user restart sentinel
-npm run verify
+bash ~/sentinel/deploy/update-user.sh
 ```
 
-The state file is `data/state.json`. Updates do not touch it. Back it up before big changes.
+The script pulls `main`, installs the packages, registers the slash commands, restarts the bot and runs the install check. It stops when the check fails. When there is nothing new, it changes nothing.
+
+### Update automatically
+
+Cron can run the same script every day. This needs no root:
+
+```bash
+( crontab -l 2>/dev/null; printf '30 4 * * * bash %s/deploy/update-user.sh >> %s/update.log 2>&1\n' "$HOME/sentinel" "$HOME/sentinel" ) | crontab -
+```
+
+This runs the update at 04:30 each day and writes the result to `~/sentinel/update.log`. Read the log with:
+
+```bash
+tail -n 50 ~/sentinel/update.log
+```
+
+Cron runs even when you are logged out. If the bot runs as a systemd user service, turn on lingering (section 7) so the service can restart at that time. Without lingering, the update still installs the new code, but the bot only starts again at your next login.
+
+To remove the job, run `crontab -e` and delete the line that names `update-user.sh`.
+
+The state file is `data/state.json`. Updates do not touch it.
+Back it up before big changes.
 
 ## Troubleshooting
 
