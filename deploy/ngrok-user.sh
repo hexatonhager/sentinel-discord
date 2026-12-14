@@ -65,9 +65,11 @@ start_tunnel() {
   fi
 
   step "Start the tunnel on port $PORT"
+  info "Agent: $NGROK_BIN"
   nohup "$NGROK_BIN" http "$PORT" --log=stdout >> "$LOG" 2>&1 &
   echo "$!" > "$PID_FILE"
 
+  info 'Waiting up to 20 seconds for the ngrok API on 127.0.0.1:4040 ...'
   local i
   for i in $(seq 1 20); do
     url="$(public_url)"
@@ -75,9 +77,16 @@ start_tunnel() {
       info "Tunnel: $url"
       return 0
     fi
+    if (( i % 5 == 0 )); then
+      info "Still waiting ($i of 20 seconds) ..."
+    fi
     sleep 1
   done
-  fail "ngrok did not answer in 20 seconds. Read $LOG. A wrong or revoked authtoken is the usual cause."
+
+  printf '\nNo public address after 20 seconds. The last lines of %s:\n\n' "$LOG" >&2
+  tail -n 15 "$LOG" >&2 2>/dev/null || printf '  (the log is empty)\n' >&2
+  printf '\n' >&2
+  fail 'Fix the line above, then run this script again. ERR_NGROK_4018 means the authtoken is wrong or was reset. ERR_NGROK_108 means another agent on this account is already running.'
 }
 
 stop_tunnel() {
