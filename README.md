@@ -132,7 +132,8 @@ scripts/
 deploy/
   install.sh          root installer with a system service
   install-user.sh     no-root installer for a home folder
-  update.sh           update script
+  update.sh           update script with root
+  update-user.sh      update script without root
   sentinel.service    systemd unit
   cloudflared-config.yml  tunnel example for the panel
 docs/
