@@ -86,7 +86,7 @@ start_tunnel() {
   printf '\nNo public address after 20 seconds. The last lines of %s:\n\n' "$LOG" >&2
   tail -n 15 "$LOG" >&2 2>/dev/null || printf '  (the log is empty)\n' >&2
   printf '\n' >&2
-  fail 'Fix the line above, then run this script again. ERR_NGROK_4018 means the authtoken is wrong or was reset. ERR_NGROK_108 means another agent on this account is already running.'
+  fail 'Fix the line above, then run this script again. ERR_NGROK_105 means the saved value is not an authtoken: run "bash deploy/ngrok-user.sh token". ERR_NGROK_4018 means the token is wrong or was reset. ERR_NGROK_108 means another agent on this account is already running.'
 }
 
 stop_tunnel() {
@@ -98,6 +98,23 @@ stop_tunnel() {
     info 'The tunnel is not running.'
   fi
   rm -f "$PID_FILE"
+}
+
+set_token() {
+  step 'Add the ngrok authtoken'
+  printf 'Paste the authtoken. It will not show on screen.\n'
+  local t
+  read -r -s -p 'ngrok authtoken: ' t
+  printf '\n'
+  t="$(printf '%s' "$t" | tr -d '[:space:]')"
+  [[ -n "$t" ]] || fail 'The token is empty. Copy it from the ngrok dashboard.'
+  if [[ "$t" == *ngrok* || "$t" == *=* || ${#t} -lt 40 || ! "$t" =~ ^[A-Za-z0-9_-]+$ ]]; then
+    fail 'That is not an authtoken. Copy only the long value from the dashboard. Do not paste the whole command.'
+  fi
+  "$NGROK_BIN" config add-authtoken "$t"
+  unset t
+  info 'Token saved in ~/.config/ngrok/ngrok.yml'
+  info 'Next: bash deploy/ngrok-user.sh install'
 }
 
 set_env() {
@@ -156,6 +173,9 @@ remove_cron() {
 
 action="${1:-install}"
 case "$action" in
+  token)
+    set_token
+    ;;
   start)
     start_tunnel
     ;;
@@ -200,6 +220,6 @@ case "$action" in
     info 'Removed the tunnel and its cron jobs.'
     ;;
   *)
-    fail "Use: $0 install|start|stop|restart|status|remove"
+    fail "Use: $0 install|token|start|stop|restart|status|remove"
     ;;
 esac

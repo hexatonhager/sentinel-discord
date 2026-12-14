@@ -77,11 +77,13 @@ domain does not change, and you do not need root.
 cd ~
 curl -fsSL https://bin.ngrok.com/c/bNyj1mQVY4c/ngrok-v3-stable-linux-amd64.tgz | tar -xz
 mkdir -p ~/.local/bin && mv ngrok ~/.local/bin/
-read -rsp 'ngrok authtoken: ' T && ~/.local/bin/ngrok config add-authtoken "$T" && unset T
+bash ~/sentinel/deploy/update-user.sh
+bash ~/sentinel/deploy/ngrok-user.sh token
 ```
 
-The last line does not show the token, and it keeps the token out of the shell
-history. Keep the token on the server only. Do not paste it in a chat.
+The `token` command does not show what you type. It checks the value before it
+saves it, so a pasted command, a short value or a value with spaces is refused.
+Keep the token on the server only. Do not paste it in a chat.
 
 4. Run the helper:
 
@@ -124,4 +126,5 @@ Notes:
 | `That Discord account cannot change the settings` | Use an account with Manage Server, or add the user ID to `WEB_ADMIN_USER_IDS` |
 | `That login link is old or not from this site` | Start again from the login page. The link lives 10 minutes |
 | Page shows `502` | The bot is down, or Caddy cannot reach port 8081 |
+| ngrok says `ERR_NGROK_105` | The saved value is not an authtoken. Run `bash ~/sentinel/deploy/ngrok-user.sh token` again |
 | ngrok says `ERR_NGROK_4018` | The authtoken is wrong or revoked. Add a new one with the command in step 3 of the ngrok section |
