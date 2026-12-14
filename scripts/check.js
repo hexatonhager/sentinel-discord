@@ -4,6 +4,9 @@ import { DEFAULT_SETTINGS, mergeDefaults } from '../src/store.js';
 import { checkMessage, resetHistory } from '../src/automod/rules.js';
 import { health } from '../src/health.js';
 import { protectionScore } from '../src/stats.js';
+import { ACTIONS, CHANNEL_TARGETS, LIMITS, TOGGLES, getByPath } from '../src/settings-schema.js';
+import { applySettingsForm } from '../src/web/forms.js';
+import { escapeHtml } from '../src/web/pages.js';
 
 const commands = commandData();
 assert.ok(commands.length >= 8, 'expected at least 8 commands');
@@ -62,4 +65,37 @@ const hardened = mergeDefaults(DEFAULT_SETTINGS, {
 });
 assert.equal(protectionScore(hardened), 100);
 
-console.log(`ok: ${commands.length} commands, automod rules and health checks pass`);
+// Every editable path must exist in the default settings.
+for (const [key, item] of Object.entries(TOGGLES)) {
+  assert.notEqual(getByPath(DEFAULT_SETTINGS, item.path), undefined, `toggle ${key} path`);
+}
+for (const [key, item] of Object.entries(LIMITS)) {
+  assert.equal(typeof getByPath(DEFAULT_SETTINGS, item.path), 'number', `limit ${key} path`);
+}
+for (const [rule, path] of Object.entries(ACTIONS)) {
+  assert.equal(typeof getByPath(DEFAULT_SETTINGS, [...path, 'action']), 'string', `action ${rule} path`);
+}
+for (const [key, item] of Object.entries(CHANNEL_TARGETS)) {
+  assert.equal(getByPath(DEFAULT_SETTINGS, item.path), null, `channel ${key} path`);
+}
+
+// The web form clamps numbers, checks actions and cleans the word list.
+const form = new URLSearchParams();
+form.set('toggle_spam', 'on');
+form.set('limit_spam-max', '999');
+form.set('action_caps', 'kick');
+form.set('channel_alerts', '123456789012345678');
+form.set('words', 'BadWord, other\nbadword');
+form.set('allowlist', 'example.com\nnot a host\nwww.test.com');
+const edited = mergeDefaults(DEFAULT_SETTINGS, {});
+const notes = applySettingsForm(edited, form);
+assert.equal(edited.automod.spam.enabled, true);
+assert.equal(edited.automod.spam.maxMessages, 50);
+assert.equal(edited.automod.caps.action, 'kick');
+assert.equal(edited.alertChannelId, '123456789012345678');
+assert.deepEqual(edited.automod.words.list, ['badword', 'other']);
+assert.deepEqual(edited.automod.links.allowlist, ['example.com', 'test.com']);
+assert.ok(notes.length > 0, 'clamping must be reported');
+assert.equal(escapeHtml('<b>"x"</b>'), '&lt;b&gt;&quot;x&quot;&lt;/b&gt;');
+
+console.log(`ok: ${commands.length} commands, automod rules, settings form and health checks pass`);

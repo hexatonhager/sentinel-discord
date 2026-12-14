@@ -12,7 +12,8 @@
     "start": "node src/index.js",
     "dev": "node --watch src/index.js",
     "register": "node scripts/register-commands.js",
-    "check": "node scripts/check.js"
+    "check": "node scripts/check.js",
+    "verify": "node scripts/verify.js"
   },
   "dependencies": {
     "discord.js": "^14.28.1",

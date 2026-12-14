@@ -1,5 +1,6 @@
-import { ActivityType, Client, Events, GatewayIntentBits, MessageFlags } from 'discord.js';
+import { ActivityType, Client, Events, MessageFlags } from 'discord.js';
 import { assertConfig, config } from './config.js';
+import { buildIntents } from './intents.js';
 import { log } from './logger.js';
 import { store } from './store.js';
 import { health } from './health.js';
@@ -7,27 +8,20 @@ import { setupAutomod } from './automod/index.js';
 import { commandMap } from './commands/index.js';
 import { startHealthServer } from './http.js';
 import { startStatChannels, stopStatChannels } from './stats.js';
+import { startWebServer } from './web/server.js';
 
 assertConfig();
 await store.load();
 
 health.start();
 
-const intents = [
-  GatewayIntentBits.Guilds,
-  GatewayIntentBits.GuildMembers,
-  GatewayIntentBits.GuildModeration,
-  GatewayIntentBits.GuildMessages,
-  GatewayIntentBits.MessageContent,
-];
-if (config.presence) intents.push(GatewayIntentBits.GuildPresences);
-
 const client = new Client({
-  intents,
+  intents: buildIntents(),
   allowedMentions: { parse: ['users'], repliedUser: false },
 });
 
 let healthServer = null;
+let webServer = null;
 
 client.once(Events.ClientReady, (readyClient) => {
   log.info(`Logged in as ${readyClient.user.tag} (${readyClient.user.id}).`);
@@ -38,6 +32,7 @@ client.once(Events.ClientReady, (readyClient) => {
   });
   startStatChannels(readyClient);
   healthServer = startHealthServer(readyClient);
+  webServer = startWebServer(readyClient);
 });
 
 client.on(Events.GuildCreate, (guild) => {
@@ -86,6 +81,7 @@ async function shutdown(signal) {
   stopStatChannels();
   health.stop();
   healthServer?.close();
+  webServer?.close();
   await store.flush();
   await client.destroy().catch(() => {});
   process.exit(0);

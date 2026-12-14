@@ -9,6 +9,13 @@ function toInt(value, fallback) {
   return Number.isFinite(parsed) ? parsed : fallback;
 }
 
+function normalizeBasePath(value) {
+  let path = String(value || '/').trim();
+  if (!path.startsWith('/')) path = `/${path}`;
+  path = path.replace(/\/+$/, '');
+  return path === '' ? '/' : path;
+}
+
 export const config = {
   token: (process.env.DISCORD_TOKEN || '').trim(),
   clientId: (process.env.DISCORD_CLIENT_ID || '').trim(),
@@ -18,6 +25,11 @@ export const config = {
   statsIntervalSeconds: Math.max(600, toInt(process.env.STATS_INTERVAL_SECONDS, 600)),
   logLevel: (process.env.LOG_LEVEL || 'info').toLowerCase(),
   presence: (process.env.ENABLE_PRESENCE || 'false').toLowerCase() === 'true',
+  webPort: toInt(process.env.WEB_PORT, 0),
+  webHost: (process.env.WEB_HOST || '127.0.0.1').trim(),
+  webAdminToken: (process.env.WEB_ADMIN_TOKEN || '').trim(),
+  webPublicUrl: (process.env.WEB_PUBLIC_URL || '').trim(),
+  webBasePath: normalizeBasePath(process.env.WEB_BASE_PATH),
   version: pkg.version,
 };
 
