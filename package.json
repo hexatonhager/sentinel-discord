@@ -1,0 +1,21 @@
+{
+  "name": "sentinel-discord",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Sentinel: Discord moderation bot with automatic moderation and live server health stats.",
+  "main": "src/index.js",
+  "engines": {
+    "node": ">=20.6.0"
+  },
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node --watch src/index.js",
+    "register": "node scripts/register-commands.js",
+    "check": "node scripts/check.js"
+  },
+  "dependencies": {
+    "discord.js": "^14.28.1",
+    "dotenv": "^16.4.5"
+  }
+}
