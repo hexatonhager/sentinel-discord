@@ -100,7 +100,16 @@ npm run verify
 
 The check logs in with the bot token and the same intents, then reads the bot permissions in every server. It prints `OK` or `FAIL` and names the fix for a bad token, a missing intent or a missing permission. It exits with code 1 when a test fails.
 
-The settings page is on `127.0.0.1:8081`. Read the login token with `grep WEB_ADMIN_TOKEN .env` and see [WEB_PANEL.md](WEB_PANEL.md) for the `/sentinel` address and the domain.
+The settings page is on `127.0.0.1:8081`. The login value is in `.env`, and [WEB_PANEL.md](WEB_PANEL.md) covers the address and the domain.
+
+### Log in with Discord (optional)
+
+The page can log in with Discord instead of the token. Discord needs a public HTTPS address first. Two options:
+
+- A path on your domain: the person who runs Caddy adds the `/sentinel` route. The base path stays `/sentinel`.
+- A no-root tunnel (ngrok): the page gets its own HTTPS name, so the base path becomes `/`.
+
+Both options, with every step, are in [DISCORD_LOGIN.md](DISCORD_LOGIN.md). Keep the base path that matches your public address. `update-user.sh` only fills in a missing value, so it will not change your choice.
 
 Logs and status:
 
@@ -172,7 +181,7 @@ ufw allow from YOUR_MONITOR_IP to any port 8080 proto tcp
 
 Without root, ask your host. To turn the endpoint off, set `HEALTH_PORT=0` in the env file and restart.
 
-The settings page listens on `127.0.0.1` only. Do not open its port. Put a proxy in front of it, as [WEB_PANEL.md](WEB_PANEL.md) shows.
+The settings page listens on `127.0.0.1` only. Do not open its port. Put a proxy in front of it, as [WEB_PANEL.md](WEB_PANEL.md) shows. A tunnel needs no open port at all.
 
 ## 9. Update later
 
@@ -189,6 +198,9 @@ bash ~/sentinel/deploy/update-user.sh
 ```
 
 The script pulls `main`, installs the packages, registers the slash commands, restarts the bot and runs the install check. It stops when the check fails. When there is nothing new, it changes nothing.
+
+`update-user.sh` keeps your settings page values. It only fills in a value that
+is missing or empty, so a base path of `/` for the tunnel stays as it is.
 
 ### Update automatically
 
@@ -225,5 +237,6 @@ The state file is `data/state.json`. Updates do not touch it. Back it up before 
 | Commands do not appear | Set `DISCORD_DEV_GUILD_ID` in the env file and run `node scripts/register-commands.js` |
 | `Missing Permissions` on actions | Give the bot role Manage Messages, Moderate Members, Kick Members, Ban Members |
 | `FAIL Login failed` | Read the line under it. It names the token or the intent problem |
-| Settings page does not open | `curl -s http://127.0.0.1:8081/sentinel/` on the server, then read [WEB_PANEL.md](WEB_PANEL.md) |
+| Settings page does not open | Run the local check above, then read [WEB_PANEL.md](WEB_PANEL.md) |
+| The page gives `404` after the tunnel | `WEB_BASE_PATH` must be `/` for a tunnel address |
 | Bot restarts in a loop | `journalctl -u sentinel -n 100 --no-pager`, or read `sentinel.log` |
