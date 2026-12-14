@@ -80,8 +80,10 @@ The script:
 1. Uses Node.js 20 or newer. If the server has an older one, it downloads a private copy into `~/.local/node`.
 2. Installs the packages in the current folder.
 3. Asks for the bot token and application ID, then writes `.env` with mode 600.
-4. Registers the slash commands.
-5. Starts the bot with a systemd user service. If user services are not available, it uses `nohup` and writes `start.sh` and `stop.sh`.
+4. Creates a random login token for the settings page.
+5. Registers the slash commands.
+6. Starts the bot with a systemd user service. If user services are not available, it uses `nohup` and writes `start.sh` and `stop.sh`.
+7. Runs the install check.
 
 Both installers ask for a test server ID. If you give it, commands appear at once. If you skip it, global commands can take up to one hour.
 
@@ -89,18 +91,20 @@ Keep the folder where you cloned the code. The no-root install runs from that fo
 
 ## 6. Check that it works
 
-With root:
+Both installers finish with the install check. It logs in with the bot token and the same intents, then reads the bot permissions in every server. It prints `OK` or `FAIL` and names the fix for a bad token, a missing intent or a missing permission. Run it again at any time:
 
 ```bash
-systemctl status sentinel
-journalctl -u sentinel -n 50 --no-pager
-curl -s http://127.0.0.1:8080/health
+cd ~/sentinel
+npm run verify
 ```
 
-Without root:
+The check exits with code 1 when a test fails. The settings page is on `127.0.0.1:8081`; read the login token with `grep '^WEB_ADMIN_TOKEN=' .env` and see [WEB_PANEL.md](WEB_PANEL.md) for the domain.
+
+Logs:
 
 ```bash
-systemctl --user status sentinel
+systemctl --user status sentinel     # without root
+sudo systemctl status sentinel       # with root
 tail -n 50 ~/sentinel/sentinel.log
 curl -s http://127.0.0.1:8080/health
 ```
@@ -109,7 +113,6 @@ In Discord:
 
 ```
 /config channel target:mod-log channel:#mod-log
-/config channel target:alerts channel:#mod-log
 /config words add word:example
 /stats
 ```
@@ -158,9 +161,8 @@ cd ~/sentinel
 git pull
 npm install --omit=dev
 systemctl --user restart sentinel
+npm run verify
 ```
-
-If you use `nohup`, restart with `bash stop.sh && bash start.sh`.
 
 The state file is `data/state.json`. Updates do not touch it. Back it up before big changes.
 
@@ -171,9 +173,6 @@ The state file is `data/state.json`. Updates do not touch it. Back it up before 
 | `Used disallowed intents` | Enable Server Members and Message Content intents in the portal, then restart |
 | Commands do not appear | Set `DISCORD_DEV_GUILD_ID` in the env file and run `node scripts/register-commands.js` |
 | `Missing Permissions` on actions | Give the bot role Manage Messages, Moderate Members, Kick Members, Ban Members |
-| Stat channel names stop updating | Discord allows 2 renames per 10 minutes per channel. Keep `STATS_INTERVAL_SECONDS` at 600 or more |
+| `FAIL Login failed` | Read the line under it. It names the token or the intent problem |
+| Settings page does not open | Check `WEB_PORT` and `WEB_ADMIN_TOKEN`, then read [WEB_PANEL.md](WEB_PANEL.md) |
 | Bot restarts in a loop | `journalctl -u sentinel -n 100 --no-pager`, or read `sentinel.log` |
-| `Permission denied` on `sudo` | You have no root. Use `bash deploy/install-user.sh` |
-| `deploy/install.sh: No such file or directory` | You are not in the repo folder. Use `sudo bash ~/sentinel/deploy/install.sh` |
-| `destination path '/opt/sentinel' already exists` | A failed run left a folder behind. Check it with `ls -la /opt/sentinel`, then remove it only if it holds no data |
-| `npm: command not found` | Use the no-root installer. It brings its own Node.js and npm |
