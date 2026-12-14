@@ -31,7 +31,7 @@ grep '^WEB_ADMIN_TOKEN=' ~/sentinel/.env
 
 ## Put it on combined-command.com
 
-On 14 December 2026 `combined-command.com` resolves to `34.130.199.228` through GoDaddy nameservers, and the HTTPS server there is Caddy. That server must forward a name or a path to the bot.
+On 14 December 2026 `combined-command.com` resolves to `34.130.199.228` through GoDaddy nameservers, and the HTTPS server there is Caddy. That server must forward a name or a path to the bot. Pick one option.
 
 ### Option A: a subdomain (recommended)
 
@@ -47,3 +47,24 @@ sentinel.combined-command.com {
 3. Reload Caddy: `sudo systemctl reload caddy`. Caddy gets the HTTPS certificate for the new name.
 4. On the bot server, set `WEB_PUBLIC_URL=https://sentinel.combined-command.com` in `.env`, then restart the bot.
 5. Open <https://sentinel.combined-command.com>.
+
+### Option B: a path on the main domain
+
+1. In the `combined-command.com` site block, add this before the existing handler:
+
+```
+handle /sentinel* {
+    reverse_proxy 127.0.0.1:8081
+}
+```
+
+2. On the bot server, set these values in `.env`, then restart the bot:
+
+```
+WEB_BASE_PATH=/sentinel
+WEB_PUBLIC_URL=https://combined-command.com/sentinel
+```
+
+3. Open <https://combined-command.com/sentinel>.
+
+Caddy passes the path unchanged. The bot removes the `/sentinel` prefix.
