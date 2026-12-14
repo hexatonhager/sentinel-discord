@@ -64,6 +64,57 @@ A Discord session lasts 12 hours. It also ends when the bot restarts, so the
 The admin token still works while `WEB_ADMIN_TOKEN` is set. To turn it off, set
 `WEB_ADMIN_TOKEN=` (empty) and restart. Do that only after Discord login works.
 
+## No root on the web server? Use ngrok
+
+This gives the page a public HTTPS name like `name.ngrok-free.dev`. Your own
+domain does not change, and you do not need root.
+
+1. Make a free account at <https://dashboard.ngrok.com/signup>.
+2. Copy the authtoken from <https://dashboard.ngrok.com/get-started/your-authtoken>.
+3. On the bot server, install the agent in your home folder:
+
+```bash
+cd ~
+curl -fsSL https://bin.ngrok.com/c/bNyj1mQVY4c/ngrok-v3-stable-linux-amd64.tgz | tar -xz
+mkdir -p ~/.local/bin && mv ngrok ~/.local/bin/
+read -rsp 'ngrok authtoken: ' T && ~/.local/bin/ngrok config add-authtoken "$T" && unset T
+```
+
+The last line does not show the token, and it keeps the token out of the shell
+history. Keep the token on the server only. Do not paste it in a chat.
+
+4. Run the helper:
+
+```bash
+bash ~/sentinel/deploy/ngrok-user.sh install
+```
+
+It starts the tunnel, sets `WEB_BASE_PATH=/`, `WEB_PUBLIC_URL` and
+`DISCORD_REDIRECT_URI` in `.env`, restarts the bot, and adds cron jobs. The
+tunnel then starts at boot and comes back within 2 minutes if it stops.
+
+5. Add the redirect address that the script prints to the Discord app, in
+   **OAuth2 -> Redirects**. It looks like
+   `https://name.ngrok-free.dev/auth/discord/callback`.
+6. Run `bash ~/sentinel/deploy/set-discord-login.sh` and paste the client secret.
+7. Open the printed address on your phone. The free plan shows a "You are about
+   to visit" page once. Tap **Visit**, then log in with Discord.
+
+Control the tunnel:
+
+```bash
+bash ~/sentinel/deploy/ngrok-user.sh status
+bash ~/sentinel/deploy/ngrok-user.sh restart
+bash ~/sentinel/deploy/ngrok-user.sh remove   # stop it and remove the cron jobs
+```
+
+Notes:
+
+- The free plan allows 1 GB and 20,000 requests a month. The panel uses little.
+- A tunnel address is public. Discord login or the admin token still guards it.
+- The ngrok address is not on your domain. Use the Caddy route above when the
+  person who runs the web server can add it.
+
 ## When it fails
 
 | What you see | What to do |
@@ -73,3 +124,4 @@ The admin token still works while `WEB_ADMIN_TOKEN` is set. To turn it off, set
 | `That Discord account cannot change the settings` | Use an account with Manage Server, or add the user ID to `WEB_ADMIN_USER_IDS` |
 | `That login link is old or not from this site` | Start again from the login page. The link lives 10 minutes |
 | Page shows `502` | The bot is down, or Caddy cannot reach port 8081 |
+| ngrok says `ERR_NGROK_4018` | The authtoken is wrong or revoked. Add a new one with the command in step 3 of the ngrok section |
