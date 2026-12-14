@@ -74,3 +74,10 @@ Caddy passes the path unchanged. The bot removes the `/sentinel` prefix.
 Use this only when you cannot edit Caddy. It needs the domain to use Cloudflare nameservers. Warning: changing the nameservers moves all DNS for `combined-command.com`. The current Caddy site stops unless you recreate it in Cloudflare.
 
 In Cloudflare Zero Trust, open Networks -> Tunnels and create a tunnel. Add a public hostname `sentinel.combined-command.com` with service `http://127.0.0.1:8081`. Run the connector on the bot server with the command Cloudflare shows, then set `WEB_PUBLIC_URL=https://sentinel.combined-command.com` in `.env` and restart the bot. The official guide is at <https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/>.
+
+## Security
+
+- Keep `WEB_HOST=127.0.0.1`. Do not open port 8081 in the firewall.
+- The cookie is `HttpOnly`, `SameSite=Strict` and `Secure` on HTTPS.
+- Put the page on its own name, so the main site does not share the address.
+- To change the login secret, put a new value of 48 hex characters in `WEB_ADMIN_TOKEN`, then restart the bot. Every session ends.
