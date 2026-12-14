@@ -91,4 +91,60 @@ start_bot() {
   # A lock stops two cron runs from starting two copies.
   if command -v flock >/dev/null 2>&1; then
     exec 9>"$APP_DIR/.service.lock"
-    flock -n 9 || 
+    flock -n 9 || { say "Another start is in progress."; return 0; }
+  fi
+
+  # nohup keeps the bot alive when the cron job or the login session ends.
+  # 9>&- closes the lock in the child, so the bot does not hold it forever.
+  cd "$APP_DIR" || fail "Cannot enter $APP_DIR."
+  nohup bash "$START_SCRIPT" >> "$LOG_FILE" 2>&1 < /dev/null 9>&- &
+  echo $! > "$PID_FILE"
+  sleep 3
+
+  if is_running; then
+    say "Sentinel is running (pid $(read_pid))."
+    say "Log: tail -n 50 $LOG_FILE"
+    return 0
+  fi
+
+  rm -f "$PID_FILE"
+  fail "Sentinel did not start. Read $LOG_FILE"
+}
+
+stop_bot() {
+  local pid
+  if pid="$(read_pid)" && kill -0 "$pid" 2>/dev/null; then
+    kill "$pid" 2>/dev/null || true
+    local i
+    for i in {1..20}; do
+      kill -0 "$pid" 2>/dev/null || break
+      sleep 0.5
+    done
+    if kill -0 "$pid" 2>/dev/null; then
+      kill -9 "$pid" 2>/dev/null || true
+      sleep 1
+    fi
+    rm -f "$PID_FILE"
+    say "Sentinel stopped."
+  else
+    rm -f "$PID_FILE"
+    say "Sentinel is not running."
+  fi
+}
+
+status_bot() {
+  if is_running; then
+    say "Sentinel is running (pid $(read_pid))."
+    return 0
+  fi
+  say "Sentinel is not running."
+  return 3
+}
+
+case "$action" in
+  start) start_bot ;;
+  stop) stop_bot ;;
+  restart) stop_bot; start_bot ;;
+  status) status_bot ;;
+  *) fail "Use: $0 start|stop|restart|status" ;;
+esac
