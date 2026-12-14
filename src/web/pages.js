@@ -53,6 +53,8 @@ textarea { min-height: 110px; resize: vertical; font-family: ui-monospace, SFMon
 button { padding:9px 16px; border-radius:8px; border:1px solid transparent; background:var(--accent); color:#fff; font:inherit; font-weight:600; cursor:pointer; }
 button.ghost { background:transparent; border-color:var(--line); color:var(--muted); }
 button.danger { background:transparent; border-color:#5a2a2e; color:#ff8f93; }
+a.button { display:inline-block; padding:9px 16px; border-radius:8px; background:var(--accent); color:#fff; font-weight:600; text-decoration:none; }
+details { margin-top:14px; } summary { cursor:pointer; }
 .ok { color: var(--good); } .error { color: var(--bad); } .muted { color: var(--muted); } .small { font-size:12px; }
 .bar { height:8px; border-radius:999px; background:#0c0e13; overflow:hidden; margin-top:8px; }
 .bar i { display:block; height:100%; }
@@ -107,21 +109,35 @@ function channelSelect(name, channels, selected) {
   return `<select name="${escapeHtml(name)}">${options.join('')}</select>`;
 }
 
-export function renderLogin({ base, error = '', publicUrl = '' }) {
+export function renderLogin({ base, error = '', publicUrl = '', discord = false, tokenLogin = true }) {
+  const tokenForm = tokenLogin
+    ? `<form method="post" action="${link(base, '/login')}">
+      <label class="field">Admin token
+        <input type="password" name="token" autocomplete="current-password" required>
+      </label>
+      <button class="ghost" type="submit">Log in with the token</button>
+    </form>
+    <p class="muted small">The token is the <code>WEB_ADMIN_TOKEN</code> value in the bot <code>.env</code> file.</p>`
+    : '<p class="muted small">Token login is off on this server. Use Discord.</p>';
+
+  const body = discord
+    ? `<p class="muted">Log in with the Discord account that has Manage Server in a server the bot is in.</p>
+    ${error ? `<p class="error">${escapeHtml(error)}</p>` : ''}
+    <p><a class="button" href="${link(base, '/auth/discord')}">Log in with Discord</a></p>
+    <details>
+      <summary class="muted small">Use the admin token instead</summary>
+      ${tokenForm}
+    </details>`
+    : `<p class="muted">Enter the admin token to change the bot settings.</p>
+    ${error ? `<p class="error">${escapeHtml(error)}</p>` : ''}
+    ${tokenForm}`;
+
   return layout({
     title: 'Log in',
     body: `<main class="login">
   <section class="card">
     <h1>Sentinel</h1>
-    <p class="muted">Enter the admin token to change the bot settings.</p>
-    ${error ? `<p class="error">${escapeHtml(error)}</p>` : ''}
-    <form method="post" action="${link(base, '/login')}">
-      <label class="field">Admin token
-        <input type="password" name="token" autocomplete="current-password" required autofocus>
-      </label>
-      <button type="submit">Log in</button>
-    </form>
-    <p class="muted small">The token is the <code>WEB_ADMIN_TOKEN</code> value in the bot <code>.env</code> file.</p>
+    ${body}
     ${publicUrl ? `<p class="muted small">${escapeHtml(publicUrl)}</p>` : ''}
   </section>
 </main>`,
@@ -156,11 +172,13 @@ export function renderDashboard({
   notes = '',
   publicUrl = '',
   inviteUrl = '',
+  user = null,
 }) {
   const header = `<header>
     <div>
       <h1>Sentinel</h1>
       <p class="muted">${guild ? escapeHtml(guild.name) : 'No server connected yet'}</p>
+      ${user && user.id !== 'token' ? `<p class="muted small">Signed in as ${escapeHtml(user.name)}</p>` : ''}
     </div>
     <form method="post" action="${link(base, '/logout')}"><button class="ghost" type="submit">Log out</button></form>
   </header>`;
