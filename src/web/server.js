@@ -151,26 +151,41 @@ function redirect(response, location) {
   response.end();
 }
 
+function hostnameOf(value) {
+  if (!value) return '';
+  const text = String(value).trim().toLowerCase();
+  if (text.startsWith('http://') || text.startsWith('https://')) {
+    try {
+      return new URL(text).hostname.toLowerCase();
+    } catch {
+      return '';
+    }
+  }
+  // A Host header is name:port. Ignore the port; the name is what matters.
+  return text.split(':')[0];
+}
+
 function crossSite(request) {
   const origin = request.headers.origin;
   if (!origin) return false;
-  let originHost;
-  try {
-    originHost = new URL(origin).host.toLowerCase();
-  } catch {
-    return true;
-  }
-  // A proxy can rewrite Host or add X-Forwarded-Host. The configured public
-  // address is always this site, so a request from it is not cross-site.
-  const hosts = [request.headers.host, request.headers['x-forwarded-host']];
-  if (config.webPublicUrl) {
-    try {
-      hosts.push(new URL(config.webPublicUrl).host);
-    } catch {
-      // An invalid WEB_PUBLIC_URL must not open the check.
-    }
-  }
-  return !hosts.some((host) => host && host.toLowerCase() === originHost);
+  const originHost = hostnameOf(origin);
+  // A proxy can keep or rewrite Host, and can add X-Forwarded-Host. The
+  // configured public address is always this site.
+  const candidates = [
+    request.headers.host,
+    request.headers['x-forwarded-host'],
+    config.webPublicUrl,
+  ]
+    .map(hostnameOf)
+    .filter(Boolean);
+
+  if (originHost && candidates.includes(originHost)) return false;
+
+  logger.warn(
+    `Cross-site block: origin=${String(origin).slice(0, 80)} host=${request.headers.host ?? '-'} ` +
+      `x-forwarded-host=${request.headers['x-forwarded-host'] ?? '-'} public=${config.webPublicUrl || '-'}`,
+  );
+  return true;
 }
 
 function stripBase(pathname) {
