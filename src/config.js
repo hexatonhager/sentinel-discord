@@ -30,6 +30,12 @@ export const config = {
   webAdminToken: (process.env.WEB_ADMIN_TOKEN || '').trim(),
   webPublicUrl: (process.env.WEB_PUBLIC_URL || '').trim(),
   webBasePath: normalizeBasePath(process.env.WEB_BASE_PATH),
+  discordClientSecret: (process.env.DISCORD_CLIENT_SECRET || '').trim(),
+  discordRedirectUri: (process.env.DISCORD_REDIRECT_URI || '').trim(),
+  webAdminUserIds: (process.env.WEB_ADMIN_USER_IDS || '')
+    .split(',')
+    .map((value) => value.trim())
+    .filter(Boolean),
   version: pkg.version,
 };
 
