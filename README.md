@@ -6,7 +6,7 @@ A Discord bot that moderates a server automatically and reports live server heal
 - **Raid protection**: detects join floods, then times out new accounts while the raid lasts.
 - **Live health**: `/stats` shows bot status, gateway ping, CPU, memory, uptime, message rate, error count, member counts, boosts and how much protection is configured.
 - **Health endpoint**: `GET /health` returns JSON for Uptime Kuma, Better Stack or your own monitor.
-- **Settings page**: a small web page at `/sentinel` on your domain, for every setting, with the same live health numbers.
+- **Settings page**: a small web page at `/sentinel` on your domain, for every setting, with the same live health numbers. Log in with Discord (Manage Server) or with an admin token.
 - **Install check**: `npm run verify` proves that the token, the intents and the bot permissions are correct, and names the fix when they are not.
 - **Stat channels**: optional voice/text channel names that update every 10 minutes.
 - **Moderation tools**: `/warn`, `/warnings`, `/unwarn`, `/timeout`, `/kick`, `/ban`, `/purge`, `/raidmode`.
@@ -25,9 +25,11 @@ sudo bash deploy/install.sh
 bash deploy/install-user.sh
 ```
 
-The full runbook, including the Discord application setup and the invite URL, is in [docs/SSH_INSTALL.md](docs/SSH_INSTALL.md). The settings page and the domain setup are in [docs/WEB_PANEL.md](docs/WEB_PANEL.md).
+The full runbook, including the Discord application setup and the invite URL, is in [docs/SSH_INSTALL.md](docs/SSH_INSTALL.md). The settings page and the domain setup are in [docs/WEB_PANEL.md](docs/WEB_PANEL.md), and the Discord login is in [docs/DISCORD_LOGIN.md](docs/DISCORD_LOGIN.md).
 
 The no-root installer keeps the bot online after logout and after a reboot. It uses cron when lingering is off. No root is needed. See [Keep it online without root](#keep-it-online-without-root).
+
+To log in to the settings page with Discord, first put it on HTTPS, then run `bash ~/sentinel/deploy/set-discord-login.sh`. The domain steps are in [docs/DISCORD_LOGIN.md](docs/DISCORD_LOGIN.md).
 
 ## Keep it online without root
 
@@ -66,10 +68,13 @@ Node.js 20.6 or newer is required. Node.js 22 LTS is recommended.
 | `DISCORD_TOKEN` | required | Bot token |
 | `DISCORD_CLIENT_ID` | required | Application ID |
 | `DISCORD_DEV_GUILD_ID` | empty | Register commands to one server instantly |
+| `DISCORD_CLIENT_SECRET` | empty | Turns on "Log in with Discord" for the settings page |
+| `DISCORD_REDIRECT_URI` | empty | Overrides the redirect address built from `WEB_PUBLIC_URL` |
+| `WEB_ADMIN_USER_IDS` | empty | Discord user IDs with access to every server, comma separated |
 | `HEALTH_PORT` | `0` | Port for `/health`. `0` turns it off |
 | `WEB_PORT` | `0` | Port for the settings page. The installers set `8081` |
 | `WEB_HOST` | `127.0.0.1` | Address for the settings page. Keep it on localhost |
-| `WEB_ADMIN_TOKEN` | empty | Login token for the settings page, 16+ characters |
+| `WEB_ADMIN_TOKEN` | empty | Token login for the settings page, 16+ characters. Optional when Discord login is on |
 | `WEB_PUBLIC_URL` | empty | Address shown in the page. It does not change the server |
 | `WEB_BASE_PATH` | `/` | Path prefix when a proxy mounts the page under a path. The installers set `/sentinel` |
 | `STATS_INTERVAL_SECONDS` | `600` | Stat channel refresh interval, minimum 600 |
@@ -139,6 +144,7 @@ src/
   settings-schema.js  the editable settings, used by /config and the panel
   web/
     server.js         settings page: login, save, reset
+    discord.js        Discord OAuth login
     pages.js          HTML for the page
     forms.js          form validation
   automod/
@@ -157,11 +163,13 @@ deploy/
   update-user.sh      update script without root
   autostart-user.sh   cron jobs: reboot, watchdog and daily update (no root)
   service-user.sh     start, stop, restart or status without root
+  set-discord-login.sh  turn on Discord login (no root)
   cloudflared-config.yml  Cloudflare Tunnel example
   sentinel.service    systemd unit
 docs/
   SSH_INSTALL.md      full deployment runbook
   WEB_PANEL.md        settings page, domain and security
+  DISCORD_LOGIN.md    Discord login and the redirect address
 ```
 
 ## Checks
