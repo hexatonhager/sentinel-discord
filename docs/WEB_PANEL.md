@@ -6,9 +6,11 @@ health numbers.
 
 - It runs inside the bot process. There is no build step and no extra service.
 - It listens on `127.0.0.1:8081` by default. Only the server can open it.
-- The login token is `WEB_ADMIN_TOKEN`. The installer creates a random value.
+- You can log in with Discord, or with the admin token.
 - A login lasts 12 hours. Eight wrong tries from one address block that address
   for 10 minutes.
+- `WEB_BASE_PATH` must match the public address. Use `/sentinel` for a path on
+  your domain. Use `/` when the page has its own name, as with ngrok.
 
 ## Open it on the server
 
@@ -16,147 +18,124 @@ health numbers.
 curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8081/sentinel/
 ```
 
-`200` means the page is up. If you get `000`, read the bot log.
+`200` means the page is up. If you get `000`, read the bot log. With
+`WEB_BASE_PATH=/`, use `http://127.0.0.1:8081/` in the command and in the
+tunnel.
 
-From your computer, make an SSH tunnel:
+From your computer, open a tunnel with your SSH program, then open the page on
+`127.0.0.1:8081`. The exact commands are in
+[DISCORD_LOGIN.md](DISCORD_LOGIN.md) and in the `README`.
 
-```bash
-ssh -L 8081:127.0.0.1:8081 YOUR_USER@YOUR_SERVER
+## Put it on the public internet
+
+The page needs a public HTTPS address for Discord login. Discord refuses `http`
+redirect addresses. There are two ways to get one.
+
+### Option A: a path on your domain
+
+This needs the person who runs Caddy. The main page stays unchanged.
+
+Add this block inside the `combined-command.com { ... }` block, before the
+static file handler:
+
+```
+handle /sentinel* {
+    reverse_proxy 127.0.0.1:8081
+}
 ```
 
-Then open <http://127.0.0.1:8081/sentinel/> in your browser.
-
-Read the login token on the server. Do not paste it into a chat:
+Then reload Caddy on the web server. This is a root step:
 
 ```bash
-grep '^WEB_ADMIN_TOKEN=' ~/sentinel/.env
+caddy validate --config /etc/caddy/Caddyfile
+systemctl reload caddy
 ```
 
-If your `.env` has no `WEB_ADMIN_TOKEN`, the install is older than this
-feature. Create a token with the command in [Security](#security), add
-`WEB_ADMIN_TOKEN=...` and `WEB_PORT=8081` to `.env`, then restart the bot.
+Test it. `HTTP/2 200` means the route works:
 
-## Put it on combined-command.com
+```bash
+curl -sI https://combined-command.com/sentinel/login | head -1
+```
 
-The page is a subpage of the main site, not the main page:
-<https://combined-command.com/sentinel>. The bot listens on `127.0.0.1:8081`.
-The public path needs one route on the web server. The bot, the cron jobs and
-the update need no root. If you do not have root on the web server, you cannot
-edit its config yourself. Use a proxy rule in the hosting panel, or send the
-block to the person who runs the web server.
-
-The installers set these values in `.env`:
+Keep these values in `.env`:
 
 ```
 WEB_BASE_PATH=/sentinel
 WEB_PUBLIC_URL=https://combined-command.com/sentinel
 ```
 
-### Option A: a path on the main domain (recommended)
+No DNS change is needed. A path is not a name, so the `A` record stays as it
+is. Caddy uses the HTTPS certificate that already exists for the name.
 
-This option needs the person who runs Caddy. If that is not you, send them the
-block under "If you do not have root on the web server".
+If Caddy and the bot are on different servers, use the bot server's address in
+the block, allow TCP 8081 from the Caddy address only, and set `WEB_HOST` on the
+bot to the address Caddy can reach.
 
-1. In the Caddyfile that serves `combined-command.com`, add this block before
-   the other handlers:
+### Option B: ngrok, with no root
 
-```
-handle /sentinel* {
-    reverse_proxy 127.0.0.1:8081
-}
-```
+This gives the page a public HTTPS name like `name.ngrok-free.dev`. The address
+is not on your domain, but the page and the Discord login work.
 
-2. The person who runs Caddy reloads it. This is a root step.
-3. Restart the bot so it reads the values:
-   `bash ~/sentinel/deploy/service-user.sh restart`.
-4. Open <https://combined-command.com/sentinel>.
-
-Caddy passes the path unchanged. The bot removes the `/sentinel` prefix and
-keeps its links and login cookie under `/sentinel`. The main page does not
-change.
-
-This block uses `127.0.0.1` because Caddy and the bot are on the same server.
-If they are on different servers, read "If you do not have root on the web
-server".
-
-### Option B: a subdomain
-
-Use this when you want a separate name instead of a subpage.
-
-1. In GoDaddy DNS, add an `A` record: host `sentinel`, value `34.130.199.228`.
-2. In the Caddyfile that serves `combined-command.com`, add:
-
-```
-sentinel.combined-command.com {
-    reverse_proxy 127.0.0.1:8081
-}
-```
-
-3. The person who runs Caddy reloads it. Caddy gets the HTTPS certificate for
-   the new name. This is a root step.
-4. On the bot server, set these values in `.env`:
+The helper sets the base path to `/` and writes the public address:
 
 ```
 WEB_BASE_PATH=/
-WEB_PUBLIC_URL=https://sentinel.combined-command.com
+WEB_PUBLIC_URL=https://name.ngrok-free.dev
+DISCORD_REDIRECT_URI=https://name.ngrok-free.dev/auth/discord/callback
 ```
 
-5. Restart the bot: `bash ~/sentinel/deploy/service-user.sh restart`.
-6. Open <https://sentinel.combined-command.com>.
+It also restarts the bot and adds cron jobs, so the tunnel starts at boot and
+comes back within 2 minutes if it stops. The install steps are in
+[DISCORD_LOGIN.md](DISCORD_LOGIN.md#no-root-on-the-web-server-use-ngrok).
 
-### Option C: Cloudflare Tunnel (no root, no open port)
+With the base path `/`, every link on the page and the login cookie start at
+`/`. The `/sentinel` address stops working on the local port. To go back to the
+domain path, set `WEB_BASE_PATH=/sentinel` and remove the tunnel.
 
-This gives the page a subdomain (`sentinel.combined-command.com`), not a path on
-the main page. Use it only when you cannot edit Caddy. It needs the domain to
-use Cloudflare nameservers. **Warning:** changing the nameservers moves all DNS
-for `combined-command.com`. The current Caddy site stops unless you recreate it
-in Cloudflare.
+### Option C: a subdomain or Cloudflare Tunnel
+
+A subdomain (`sentinel.combined-command.com`) also works. Add the DNS record,
+point Caddy at `127.0.0.1:8081`, then set `WEB_BASE_PATH=/` and
+`WEB_PUBLIC_URL=https://sentinel.combined-command.com`.
+
+[`deploy/cloudflared-config.yml`](../deploy/cloudflared-config.yml) has a
+Cloudflare Tunnel example for a host with no root. It needs the domain to use
+Cloudflare nameservers. **Warning:** changing the nameservers moves all DNS for
+`combined-command.com`.
+
+## Log in with Discord
+
+The login page shows **Log in with Discord**. It needs three things:
+
+1. A public HTTPS address (Option A or B).
+2. The exact redirect address in the Discord app, under
+   **OAuth2 -> Redirects**: `https://YOUR_ADDRESS/auth/discord/callback`.
+   With the domain path that is
+   `https://combined-command.com/sentinel/auth/discord/callback`.
+3. The client secret in `.env`. Run
+   `bash ~/sentinel/deploy/set-discord-login.sh` and paste it when asked.
+
+Who can change settings:
+
+- A user with **Manage Server** or **Administrator** in a server the bot is in.
+  That user sees only those servers.
+- A user ID in `WEB_ADMIN_USER_IDS` sees every server.
+
+A Discord session lasts 12 hours and ends at every bot restart. The 04:30
+update is a restart, so log in again after it.
+
+The admin token still works while `WEB_ADMIN_TOKEN` is set, under "Use the admin
+token instead". To turn token login off, set `WEB_ADMIN_TOKEN=` (empty) and
+restart. Do that only after Discord login works.
+
+The bot log prints the redirect address it expects:
 
 ```bash
-mkdir -p ~/.cloudflared ~/.local/bin
-curl -fsSL https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64 -o ~/.local/bin/cloudflared
-chmod +x ~/.local/bin/cloudflared
-~/.local/bin/cloudflared tunnel login
-~/.local/bin/cloudflared tunnel create sentinel
-~/.local/bin/cloudflared tunnel route dns sentinel sentinel.combined-command.com
+grep 'Discord login redirect' ~/sentinel/sentinel.log | tail -1
 ```
 
-Copy [`deploy/cloudflared-config.yml`](../deploy/cloudflared-config.yml) to
-`~/.cloudflared/config.yml` and fill in your tunnel ID and home folder. Start
-it in the background:
-
-```bash
-nohup ~/.local/bin/cloudflared tunnel --config ~/.cloudflared/config.yml run >> ~/.cloudflared/tunnel.log 2>&1 &
-```
-
-To start it after a reboot without root, make a systemd user unit
-`~/.config/systemd/user/cloudflared.service` that runs the same command, then
-`systemctl --user enable --now cloudflared`.
-
-Set `WEB_PUBLIC_URL=https://sentinel.combined-command.com` and
-`WEB_BASE_PATH=/` in `.env`, then restart the bot.
-
-### If you do not have root on the web server
-
-This is the no-root path. The bot is ready at `/sentinel` on its local port.
-Send this to the person who runs the Caddy server. It keeps the page under
-`/sentinel`:
-
-```
-handle /sentinel* {
-    reverse_proxy IP_OF_THE_BOT_SERVER:8081
-}
-```
-
-If your host gives you a control panel, look for a reverse proxy or custom
-location setting. Add the path `/sentinel` and the target
-`http://IP_OF_THE_BOT_SERVER:8081`. The panel does the reload for you.
-
-If Caddy is on the same server, keep `WEB_HOST=127.0.0.1`. No firewall change
-is needed. If Caddy is on another server, set `WEB_HOST` to the private address
-that Caddy can reach, and the host must allow port 8081 from the Caddy server
-only. Do not open it to the whole internet. Without help from that person, use
-Option C, but it gives a subdomain, not a path.
+Compare it with the value in the portal, character by character. The full
+steps are in [DISCORD_LOGIN.md](DISCORD_LOGIN.md).
 
 ## What you can change
 
@@ -180,26 +159,26 @@ Warnings are kept.
 
 - Keep `WEB_HOST=127.0.0.1`. Do not open port 8081 in the firewall.
 - Use HTTPS. The login form sends the token in the request body.
-- The cookie is `HttpOnly`, `SameSite=Strict` and `Secure` on HTTPS.
-- Run the panel on its own path (or name), so the main site does not share its
-  cookie.
-- To rotate the token, put a new value of 48 hex characters in
-  `WEB_ADMIN_TOKEN`, then restart the bot. Every session ends.
-
-Make a new token with:
-
-```bash
-node -e "import('node:crypto').then(c=>process.stdout.write(c.randomBytes(24).toString('hex')+'\n'))"
-```
+- The cookie is `HttpOnly`, `SameSite=Lax` and `Secure` on HTTPS. `Lax` lets
+  the Discord login return to the panel.
+- The Discord client secret is as sensitive as the bot token. Keep it in `.env`
+  with mode 600 and never commit it.
+- A tunnel address is public. Discord login or the token still guards the page.
+- A new admin token of 48 hex characters ends every token session after a
+  restart.
 
 ## Troubleshooting
 
 | Symptom | Fix |
 | --- | --- |
-| `502 Bad Gateway` from Caddy | The bot is down or the port is wrong. Run `curl -s http://127.0.0.1:8081/sentinel/` on the bot server |
-| Log says "The web panel is off" | `WEB_ADMIN_TOKEN` is shorter than 16 characters, or `WEB_PORT=0` |
-| The login page comes back | Use `https://` for a public name. A `Secure` cookie is not kept on plain HTTP |
-| `403 Cross-site request blocked` | The proxy changes the `Host` header. Use the same name in the browser and the proxy |
+| `502 Bad Gateway` from Caddy | The bot is down or the port is wrong. Run the local check above |
+| Log says "The web panel is off" | No login method is ready. Set the Discord secret, or a token of 16+ characters |
 | `404` under `/sentinel` | `WEB_BASE_PATH` does not match the path in Caddy |
-| `Too many tries` | Wait 10 minutes, or restart the bot to clear the counter |
-| Changes do not stay | Check the bot log for "Settings saved from the web panel" and look at `data/state.json` |
+| A link on the page gives `404` | `WEB_BASE_PATH` is wrong for this address. `/` for a root name, `/sentinel` for the domain path |
+| Discord says `Invalid OAuth2 redirect_uri` | The portal value is not exactly the address in the log line |
+| No Discord button on the login page | The client secret or `WEB_PUBLIC_URL` is empty. Run `deploy/set-discord-login.sh` |
+| `That Discord account cannot change the settings` | The account needs Manage Server, or its user ID must be in `WEB_ADMIN_USER_IDS` |
+| `That login link is old or not from this site` | Start again from the login page. The link lives 10 minutes |
+| ngrok says `ERR_NGROK_4018` | The authtoken is wrong or revoked. Add the new one again |
+| `403 Cross-site request blocked` | The proxy changes the `Host` header. Use the same name in the browser and the proxy |
+| Too many tries | Wait 10 minutes, or restart the bot to clear the counter |
