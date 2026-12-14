@@ -1,0 +1,16 @@
+# Cloudflare Tunnel example for the Sentinel settings page.
+# Copy to ~/.cloudflared/config.yml and replace the two placeholders.
+#
+#   cloudflared tunnel create sentinel
+#   cloudflared tunnel route dns sentinel sentinel.combined-command.com
+#   cloudflared tunnel --config ~/.cloudflared/config.yml run
+#
+# The tunnel needs the domain to use Cloudflare nameservers.
+
+tunnel: YOUR_TUNNEL_ID
+credentials-file: /home/YOUR_USER/.cloudflared/YOUR_TUNNEL_ID.json
+
+ingress:
+  - hostname: sentinel.combined-command.com
+    service: http://127.0.0.1:8081
+  - service: http_status:404

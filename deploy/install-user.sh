@@ -89,6 +89,27 @@ EOF
   printf 'Wrote %s with mode 600.\n' "$ENV_FILE"
 fi
 
+step "Prepare the settings page"
+set_env() {
+  local key="$1" value="$2"
+  if grep -q "^${key}=.\+" "$ENV_FILE"; then return; fi
+  if grep -q "^${key}=" "$ENV_FILE"; then
+    sed -i "s|^${key}=.*|${key}=${value}|" "$ENV_FILE"
+  else
+    printf '%s=%s\n' "$key" "$value" >> "$ENV_FILE"
+  fi
+}
+set_env WEB_PORT "${WEB_PORT:-8081}"
+set_env WEB_HOST "127.0.0.1"
+set_env WEB_BASE_PATH "/"
+set_env WEB_PUBLIC_URL "https://combined-command.com"
+if ! grep -q '^WEB_ADMIN_TOKEN=.\+' "$ENV_FILE"; then
+  ADMIN_TOKEN="$("$NODE_BIN" -e "import('node:crypto').then(c=>process.stdout.write(c.randomBytes(24).toString('hex')))")"
+  set_env WEB_ADMIN_TOKEN "$ADMIN_TOKEN"
+  printf 'Created the login token for the settings page.\n'
+fi
+chmod 600 "$ENV_FILE"
+
 step "Register slash commands"
 set -a
 # shellcheck disable=SC1090
@@ -168,6 +189,14 @@ else
   started=1
 fi
 
+step "Check the bot login and permissions"
+set -a
+# shellcheck disable=SC1090
+. "$ENV_FILE"
+set +a
+verify_ok=1
+if ! "$NODE_BIN" scripts/verify.js; then verify_ok=0; fi
+
 cat <<EOF
 
 Sentinel is installed in ${APP_DIR}.
@@ -176,11 +205,18 @@ No root was needed.
   Logs:     systemctl --user status sentinel     (or: tail -f ${APP_DIR}/sentinel.log)
   Restart:  systemctl --user restart sentinel    (or: bash ${APP_DIR}/stop.sh && bash ${APP_DIR}/start.sh)
   Health:   curl -s http://127.0.0.1:${HEALTH_PORT:-8080}/health
+  Check:    cd ${APP_DIR} && node scripts/verify.js
+  Panel:    http://127.0.0.1:${WEB_PORT:-8081}/   (login token: WEB_ADMIN_TOKEN in .env)
   Config:   ${ENV_FILE}
   Stop:     bash ${APP_DIR}/stop.sh
   Update:   cd ${APP_DIR} && git pull && npm install --omit=dev
 
-Next: add the bot to your server, then run /config view and /stats in Discord.
+Next: add the bot to your server with the link in the check output, then run /stats in Discord.
+To use the settings page on combined-command.com, read docs/WEB_PANEL.md.
 EOF
 
 [[ "$started" -eq 1 ]] || fail "The bot did not start."
+if [[ "$verify_ok" -ne 1 ]]; then
+  printf '\nThe check found problems. Fix the FAIL lines above, then run:\n  cd %s && node scripts/verify.js\n' "$APP_DIR" >&2
+  exit 1
+fi

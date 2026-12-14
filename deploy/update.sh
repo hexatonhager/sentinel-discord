@@ -20,6 +20,28 @@ step "Install dependencies"
 cd "${APP_DIR}"
 npm install --omit=dev --no-audit --no-fund
 
+step "Prepare the settings page"
+set_env() {
+  local key="$1" value="$2"
+  if grep -q "^${key}=.\+" "${ENV_FILE}"; then return; fi
+  if grep -q "^${key}=" "${ENV_FILE}"; then
+    sed -i "s|^${key}=.*|${key}=${value}|" "${ENV_FILE}"
+  else
+    printf '%s=%s\n' "$key" "$value" >> "${ENV_FILE}"
+  fi
+}
+set_env WEB_PORT "8081"
+set_env WEB_HOST "127.0.0.1"
+set_env WEB_BASE_PATH "/"
+set_env WEB_PUBLIC_URL "https://combined-command.com"
+if ! grep -q '^WEB_ADMIN_TOKEN=.\+' "${ENV_FILE}"; then
+  ADMIN_TOKEN="$(node -e "import('node:crypto').then(c=>process.stdout.write(c.randomBytes(24).toString('hex')))")"
+  set_env WEB_ADMIN_TOKEN "$ADMIN_TOKEN"
+  printf 'Created the login token for the settings page.\n'
+fi
+chmod 640 "${ENV_FILE}"
+chown root:sentinel "${ENV_FILE}"
+
 step "Register slash commands"
 set -a
 # shellcheck disable=SC1090
@@ -34,5 +56,15 @@ sleep 3
 
 step "Status"
 systemctl --no-pager --full status sentinel || true
+
+step "Check the bot login and permissions"
+set -a
+# shellcheck disable=SC1090
+. "${ENV_FILE}"
+set +a
+if ! node scripts/verify.js; then
+  printf '\nThe update is installed, but the check failed. Fix the FAIL lines above, then run: cd %s && npm run verify\n' "${APP_DIR}" >&2
+  exit 1
+fi
 
 printf '\nUpdated. Follow the logs with: journalctl -u sentinel -f\n'

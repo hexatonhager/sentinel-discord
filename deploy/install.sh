@@ -89,6 +89,28 @@ EOF
   printf 'Wrote %s (mode 640).\n' "${ENV_FILE}"
 fi
 
+step "Prepare the settings page"
+set_env() {
+  local key="$1" value="$2"
+  if grep -q "^${key}=.\+" "$ENV_FILE"; then return; fi
+  if grep -q "^${key}=" "$ENV_FILE"; then
+    sed -i "s|^${key}=.*|${key}=${value}|" "$ENV_FILE"
+  else
+    printf '%s=%s\n' "$key" "$value" >> "$ENV_FILE"
+  fi
+}
+set_env WEB_PORT "${WEB_PORT:-8081}"
+set_env WEB_HOST "127.0.0.1"
+set_env WEB_BASE_PATH "/"
+set_env WEB_PUBLIC_URL "https://combined-command.com"
+if ! grep -q '^WEB_ADMIN_TOKEN=.\+' "$ENV_FILE"; then
+  ADMIN_TOKEN="$(node -e "import('node:crypto').then(c=>process.stdout.write(c.randomBytes(24).toString('hex')))")"
+  set_env WEB_ADMIN_TOKEN "$ADMIN_TOKEN"
+  printf 'Created the login token for the settings page.\n'
+fi
+chmod 640 "$ENV_FILE"
+chown root:"${APP_USER}" "$ENV_FILE"
+
 step "Register slash commands"
 set -a
 # shellcheck disable=SC1090
@@ -106,6 +128,14 @@ sleep 3
 step "Status"
 systemctl --no-pager --full status sentinel || true
 
+step "Check the bot login and permissions"
+set -a
+# shellcheck disable=SC1090
+. "${ENV_FILE}"
+set +a
+verify_ok=1
+if ! node scripts/verify.js; then verify_ok=0; fi
+
 cat <<EOF
 
 Sentinel is installed.
@@ -113,8 +143,16 @@ Sentinel is installed.
   Logs:      journalctl -u sentinel -f
   Restart:   systemctl restart sentinel
   Health:    curl -s http://127.0.0.1:8080/health
+  Check:     cd ${APP_DIR} && npm run verify
+  Panel:     http://127.0.0.1:${WEB_PORT:-8081}/   (login token: WEB_ADMIN_TOKEN in ${ENV_FILE})
   Config:    ${ENV_FILE}
   Update:    sudo bash ${APP_DIR}/deploy/update.sh
 
-Next: invite the bot to your server, then run /config view and /stats in Discord.
+Next: invite the bot to your server with the link in the check output, then run /stats in Discord.
+To use the settings page on combined-command.com, read docs/WEB_PANEL.md.
 EOF
+
+if [[ "$verify_ok" -ne 1 ]]; then
+  printf '\nThe check found problems. Fix the FAIL lines above, then run: cd %s && npm run verify\n' "${APP_DIR}" >&2
+  exit 1
+fi
