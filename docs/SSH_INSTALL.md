@@ -1,6 +1,6 @@
 # Install on your server over SSH
 
-The bot runs as a normal Node.js process. It needs about 150 MB of RAM and one open outbound connection. No inbound port is required, except the optional health endpoint.
+The bot runs as a normal Node.js process. It needs about 150 MB of RAM and one open outbound connection. No inbound port is required, except the optional health endpoint and settings page.
 
 You can install it as root or as a normal user. The normal user path does not need `sudo` at any point.
 
@@ -82,8 +82,8 @@ The script:
 3. Asks for the bot token and application ID, then writes `.env` with mode 600.
 4. Creates a random login token for the settings page.
 5. Registers the slash commands.
-6. Starts the bot with a systemd user service. If user services are not available, it uses `nohup` and writes `start.sh` and `stop.sh`.
-7. Runs the install check.
+6. Keeps the bot online with cron jobs: at reboot, every 2 minutes if it stopped, and the daily update. If your account already has lingering on, it uses a systemd user service instead. It also writes `start.sh` and `stop.sh`.
+7. Runs the install check and stops with an error when a test fails.
 
 Both installers ask for a test server ID. If you give it, commands appear at once. If you skip it, global commands can take up to one hour.
 
@@ -91,20 +91,21 @@ Keep the folder where you cloned the code. The no-root install runs from that fo
 
 ## 6. Check that it works
 
-Both installers finish with the install check. It logs in with the bot token and the same intents, then reads the bot permissions in every server. It prints `OK` or `FAIL` and names the fix for a bad token, a missing intent or a missing permission. Run it again at any time:
+The installer runs the check for you. Run it again at any time from the bot folder:
 
 ```bash
 cd ~/sentinel
 npm run verify
 ```
 
-The check exits with code 1 when a test fails. The settings page is on `127.0.0.1:8081`; read the login token with `grep '^WEB_ADMIN_TOKEN=' .env` and see [WEB_PANEL.md](WEB_PANEL.md) for the domain.
+The check logs in with the bot token and the same intents, then reads the bot permissions in every server. It prints `OK` or `FAIL` and names the fix for a bad token, a missing intent or a missing permission. It exits with code 1 when a test fails.
 
-Logs:
+The settings page is on `127.0.0.1:8081`. Read the login token with `grep WEB_ADMIN_TOKEN .env` and see [WEB_PANEL.md](WEB_PANEL.md) for the `/sentinel` address and the domain.
+
+Logs and status:
 
 ```bash
-systemctl --user status sentinel     # without root
-sudo systemctl status sentinel       # with root
+bash ~/sentinel/deploy/service-user.sh status
 tail -n 50 ~/sentinel/sentinel.log
 curl -s http://127.0.0.1:8080/health
 ```
@@ -113,28 +114,53 @@ In Discord:
 
 ```
 /config channel target:mod-log channel:#mod-log
+/config channel target:alerts channel:#mod-log
 /config words add word:example
 /stats
 ```
 
 If `/stats` shows the bot as **Healthy**, the install is done.
 
-## 7. Keep it running after logout (no root)
+## 7. Keep it running after logout and reboot (no root)
 
-A systemd user service stops when you log out, unless lingering is on. Ask an administrator for:
+Cron runs as your user, also when you are logged out. `autostart-user.sh` adds
+three jobs to your own crontab:
+
+| Job | When | What it does |
+| --- | --- | --- |
+| `@reboot` | At server boot | Starts the bot |
+| Watchdog | Every 2 minutes | Starts the bot again if it stopped |
+| Update | Every day at 04:30 | Pulls new code and restarts the bot |
+
+Run it once:
 
 ```bash
-sudo loginctl enable-linger YOUR_USER
+bash ~/sentinel/deploy/autostart-user.sh
 ```
 
-If you cannot get that, the bot stops at logout. Start it again with `bash ~/sentinel/start.sh`, or use `nohup`:
+It turns off and moves away an old systemd user service, writes the jobs, and
+starts the bot with `nohup`. Check it:
 
 ```bash
-cd ~/sentinel
-nohup bash start.sh >> sentinel.log 2>&1 &
+crontab -l | grep sentinel
+bash ~/sentinel/deploy/service-user.sh status
 ```
 
-Your host may offer its own process manager. Use that when it exists.
+Control it:
+
+```bash
+bash ~/sentinel/deploy/service-user.sh restart
+bash ~/sentinel/deploy/service-user.sh stop
+```
+
+Remove the jobs:
+
+```bash
+bash ~/sentinel/deploy/autostart-user.sh remove
+```
+
+The host must run cron and allow `crontab`. If the home folder is on a network
+disk, the 2-minute watchdog starts the bot when the folder is available.
 
 ## 8. Open the firewall only if you need the health endpoint
 
@@ -145,6 +171,8 @@ ufw allow from YOUR_MONITOR_IP to any port 8080 proto tcp
 ```
 
 Without root, ask your host. To turn the endpoint off, set `HEALTH_PORT=0` in the env file and restart.
+
+The settings page listens on `127.0.0.1` only. Do not open its port. Put a proxy in front of it, as [WEB_PANEL.md](WEB_PANEL.md) shows.
 
 ## 9. Update later
 
@@ -164,24 +192,30 @@ The script pulls `main`, installs the packages, registers the slash commands, re
 
 ### Update automatically
 
-Cron can run the same script every day. This needs no root:
+`autostart-user.sh` (section 7) already adds the daily update. Check it:
 
 ```bash
-( crontab -l 2>/dev/null; printf '30 4 * * * bash %s/deploy/update-user.sh >> %s/update.log 2>&1\n' "$HOME/sentinel" "$HOME/sentinel" ) | crontab -
+crontab -l | grep update-user
 ```
 
-This runs the update at 04:30 each day and writes the result to `~/sentinel/update.log`. Read the log with:
+It runs at 04:30 and writes to `~/sentinel/update.log`. The update script
+restarts the bot with `deploy/service-user.sh`, so new code starts even while
+you are logged out. Read the log:
 
 ```bash
 tail -n 50 ~/sentinel/update.log
 ```
 
-Cron runs even when you are logged out. If the bot runs as a systemd user service, turn on lingering (section 7) so the service can restart at that time. Without lingering, the update still installs the new code, but the bot only starts again at your next login.
+Change the time:
 
-To remove the job, run `crontab -e` and delete the line that names `update-user.sh`.
+```bash
+UPDATE_TIME="0 5 * * *" bash ~/sentinel/deploy/autostart-user.sh
+```
 
-The state file is `data/state.json`. Updates do not touch it.
-Back it up before big changes.
+This replaces the Sentinel jobs and keeps your other cron lines. Remove the
+jobs with `bash ~/sentinel/deploy/autostart-user.sh remove`.
+
+The state file is `data/state.json`. Updates do not touch it. Back it up before big changes.
 
 ## Troubleshooting
 
@@ -191,5 +225,5 @@ Back it up before big changes.
 | Commands do not appear | Set `DISCORD_DEV_GUILD_ID` in the env file and run `node scripts/register-commands.js` |
 | `Missing Permissions` on actions | Give the bot role Manage Messages, Moderate Members, Kick Members, Ban Members |
 | `FAIL Login failed` | Read the line under it. It names the token or the intent problem |
-| Settings page does not open | Check `WEB_PORT` and `WEB_ADMIN_TOKEN`, then read [WEB_PANEL.md](WEB_PANEL.md) |
+| Settings page does not open | `curl -s http://127.0.0.1:8081/sentinel/` on the server, then read [WEB_PANEL.md](WEB_PANEL.md) |
 | Bot restarts in a loop | `journalctl -u sentinel -n 100 --no-pager`, or read `sentinel.log` |
