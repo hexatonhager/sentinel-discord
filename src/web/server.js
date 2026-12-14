@@ -154,11 +154,23 @@ function redirect(response, location) {
 function crossSite(request) {
   const origin = request.headers.origin;
   if (!origin) return false;
+  let originHost;
   try {
-    return new URL(origin).host !== request.headers.host;
+    originHost = new URL(origin).host.toLowerCase();
   } catch {
     return true;
   }
+  // A proxy can rewrite Host or add X-Forwarded-Host. The configured public
+  // address is always this site, so a request from it is not cross-site.
+  const hosts = [request.headers.host, request.headers['x-forwarded-host']];
+  if (config.webPublicUrl) {
+    try {
+      hosts.push(new URL(config.webPublicUrl).host);
+    } catch {
+      // An invalid WEB_PUBLIC_URL must not open the check.
+    }
+  }
+  return !hosts.some((host) => host && host.toLowerCase() === originHost);
 }
 
 function stripBase(pathname) {
