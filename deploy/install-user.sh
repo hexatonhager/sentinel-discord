@@ -209,7 +209,7 @@ No root was needed.
   Panel:    http://127.0.0.1:${WEB_PORT:-8081}/   (login token: WEB_ADMIN_TOKEN in .env)
   Config:   ${ENV_FILE}
   Stop:     bash ${APP_DIR}/stop.sh
-  Update:   cd ${APP_DIR} && git pull && npm install --omit=dev
+  Update:   bash ${APP_DIR}/deploy/update-user.sh
 
 Next: add the bot to your server with the link in the check output, then run /stats in Discord.
 To use the settings page on combined-command.com, read docs/WEB_PANEL.md.
