@@ -123,7 +123,7 @@ function sessionCookie(request) {
   const secure = request.headers['x-forwarded-proto'] === 'https' || Boolean(request.socket.encrypted);
   return [
     `sentinel_session=${makeSession()}`,
-    'Path=/',
+    `Path=${config.webBasePath}`,
     'HttpOnly',
     'SameSite=Strict',
     `Max-Age=${SESSION_HOURS * 3600}`,
@@ -208,7 +208,10 @@ export function startWebServer(client) {
         sendHtml(response, 403, 'Cross-site request blocked.');
         return;
       }
-      response.setHeader('set-cookie', 'sentinel_session=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0');
+      response.setHeader(
+        'set-cookie',
+        `sentinel_session=; Path=${config.webBasePath}; HttpOnly; SameSite=Strict; Max-Age=0`,
+      );
       redirect(response, link(config.webBasePath, '/login'));
       return;
     }
