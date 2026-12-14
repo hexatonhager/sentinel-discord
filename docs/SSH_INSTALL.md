@@ -74,8 +74,10 @@ read -r -s -p "GitHub token: " GH_TOKEN; echo
 git clone "https://${GH_TOKEN}@github.com/hexatonhager/sentinel-discord.git" /root/sentinel-src
 unset GH_TOKEN
 cd /root/sentinel-src
-sudo REPO_URL="https://github.com/hexatonhager/sentinel-discord.git" bash deploy/install.sh
+sudo SRC_DIR=/root/sentinel-src bash /root/sentinel-src/deploy/install.sh
 ```
+
+Setting `SRC_DIR` is important. The installer then copies your local checkout instead of cloning the private repo again.
 
 **Option C: make the repository public**, then clone without a token:
 
@@ -148,3 +150,5 @@ The state file at `/opt/sentinel/data/state.json` is not touched. Back it up bef
 | `Missing Permissions` on actions | Give the bot role Manage Messages, Moderate Members, Kick Members, Ban Members |
 | Stat channel names stop updating | Discord allows 2 renames per 10 minutes per channel. Keep `STATS_INTERVAL_SECONDS` at 600 or more |
 | Bot restarts in a loop | `journalctl -u sentinel -n 100 --no-pager` shows the reason |
+| `deploy/install.sh: No such file or directory` | You are not in the repo folder, or the clone failed. Use the full path: `sudo bash /root/sentinel/deploy/install.sh` |
+| `destination path '/opt/sentinel' already exists` | A failed run left a folder behind. Check it with `ls -la /opt/sentinel`, then remove it only if it holds no data |
