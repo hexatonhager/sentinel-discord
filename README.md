@@ -6,7 +6,7 @@ A Discord bot that moderates a server automatically and reports live server heal
 - **Raid protection**: detects join floods, then times out new accounts while the raid lasts.
 - **Live health**: `/stats` shows bot status, gateway ping, CPU, memory, uptime, message rate, error count, member counts, boosts and how much protection is configured.
 - **Health endpoint**: `GET /health` returns JSON for Uptime Kuma, Better Stack or your own monitor.
-- **Settings page**: a small web page for every setting, with the same live health numbers.
+- **Settings page**: a small web page at `/sentinel` on your domain, for every setting, with the same live health numbers.
 - **Install check**: `npm run verify` proves that the token, the intents and the bot permissions are correct, and names the fix when they are not.
 - **Stat channels**: optional voice/text channel names that update every 10 minutes.
 - **Moderation tools**: `/warn`, `/warnings`, `/unwarn`, `/timeout`, `/kick`, `/ban`, `/purge`, `/raidmode`.
@@ -26,6 +26,27 @@ bash deploy/install-user.sh
 ```
 
 The full runbook, including the Discord application setup and the invite URL, is in [docs/SSH_INSTALL.md](docs/SSH_INSTALL.md). The settings page and the domain setup are in [docs/WEB_PANEL.md](docs/WEB_PANEL.md).
+
+The no-root installer keeps the bot online after logout and after a reboot. It uses cron when lingering is off. No root is needed. See [Keep it online without root](#keep-it-online-without-root).
+
+## Keep it online without root
+
+Without lingering, the no-root installer uses your own crontab. The bot starts
+after a reboot, a watchdog starts it again within 2 minutes if it stops, and the
+daily update runs at 04:30. Cron runs while you are logged out.
+
+Repair or add the jobs at any time:
+
+```bash
+bash ~/sentinel/deploy/autostart-user.sh
+```
+
+Check and control the bot:
+
+```bash
+bash ~/sentinel/deploy/service-user.sh status
+bash ~/sentinel/deploy/service-user.sh restart
+```
 
 ## Run locally
 
@@ -50,7 +71,7 @@ Node.js 20.6 or newer is required. Node.js 22 LTS is recommended.
 | `WEB_HOST` | `127.0.0.1` | Address for the settings page. Keep it on localhost |
 | `WEB_ADMIN_TOKEN` | empty | Login token for the settings page, 16+ characters |
 | `WEB_PUBLIC_URL` | empty | Address shown in the page. It does not change the server |
-| `WEB_BASE_PATH` | `/` | Path prefix when a proxy mounts the page under a path |
+| `WEB_BASE_PATH` | `/` | Path prefix when a proxy mounts the page under a path. The installers set `/sentinel` |
 | `STATS_INTERVAL_SECONDS` | `600` | Stat channel refresh interval, minimum 600 |
 | `LOG_LEVEL` | `info` | `error`, `warn`, `info` or `debug` |
 | `DATA_DIR` | `./data` | State file folder |
@@ -134,11 +155,13 @@ deploy/
   install-user.sh     no-root installer for a home folder
   update.sh           update script with root
   update-user.sh      update script without root
+  autostart-user.sh   cron jobs: reboot, watchdog and daily update (no root)
+  service-user.sh     start, stop, restart or status without root
+  cloudflared-config.yml  Cloudflare Tunnel example
   sentinel.service    systemd unit
-  cloudflared-config.yml  tunnel example for the panel
 docs/
   SSH_INSTALL.md      full deployment runbook
-  WEB_PANEL.md        settings page and domain setup
+  WEB_PANEL.md        settings page, domain and security
 ```
 
 ## Checks
