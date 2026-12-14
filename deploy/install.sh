@@ -101,8 +101,14 @@ set_env() {
 }
 set_env WEB_PORT "${WEB_PORT:-8081}"
 set_env WEB_HOST "127.0.0.1"
-set_env WEB_BASE_PATH "/"
-set_env WEB_PUBLIC_URL "https://combined-command.com"
+set_env WEB_BASE_PATH "/sentinel"
+set_env WEB_PUBLIC_URL "https://combined-command.com/sentinel"
+# Move an old install from the root path to the subpage once.
+if grep -qx 'WEB_BASE_PATH=/' "$ENV_FILE" && grep -qx 'WEB_PUBLIC_URL=https://combined-command.com' "$ENV_FILE"; then
+  sed -i 's|^WEB_BASE_PATH=.*|WEB_BASE_PATH=/sentinel|' "$ENV_FILE"
+  sed -i 's|^WEB_PUBLIC_URL=.*|WEB_PUBLIC_URL=https://combined-command.com/sentinel|' "$ENV_FILE"
+  printf 'Moved the settings page to /sentinel.\n'
+fi
 if ! grep -q '^WEB_ADMIN_TOKEN=.\+' "$ENV_FILE"; then
   ADMIN_TOKEN="$(node -e "import('node:crypto').then(c=>process.stdout.write(c.randomBytes(24).toString('hex')))")"
   set_env WEB_ADMIN_TOKEN "$ADMIN_TOKEN"
@@ -144,7 +150,7 @@ Sentinel is installed.
   Restart:   systemctl restart sentinel
   Health:    curl -s http://127.0.0.1:8080/health
   Check:     cd ${APP_DIR} && npm run verify
-  Panel:     http://127.0.0.1:${WEB_PORT:-8081}/   (login token: WEB_ADMIN_TOKEN in ${ENV_FILE})
+  Panel:     http://127.0.0.1:${WEB_PORT:-8081}/sentinel/   (login token: WEB_ADMIN_TOKEN in ${ENV_FILE})
   Config:    ${ENV_FILE}
   Update:    sudo bash ${APP_DIR}/deploy/update.sh
 

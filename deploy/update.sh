@@ -23,17 +23,23 @@ npm install --omit=dev --no-audit --no-fund
 step "Prepare the settings page"
 set_env() {
   local key="$1" value="$2"
-  if grep -q "^${key}=.\+" "${ENV_FILE}"; then return; fi
-  if grep -q "^${key}=" "${ENV_FILE}"; then
-    sed -i "s|^${key}=.*|${key}=${value}|" "${ENV_FILE}"
+  if grep -q "^${key}=.\+" "$ENV_FILE"; then return; fi
+  if grep -q "^${key}=" "$ENV_FILE"; then
+    sed -i "s|^${key}=.*|${key}=${value}|" "$ENV_FILE"
   else
-    printf '%s=%s\n' "$key" "$value" >> "${ENV_FILE}"
+    printf '%s=%s\n' "$key" "$value" >> "$ENV_FILE"
   fi
 }
 set_env WEB_PORT "8081"
 set_env WEB_HOST "127.0.0.1"
-set_env WEB_BASE_PATH "/"
-set_env WEB_PUBLIC_URL "https://combined-command.com"
+set_env WEB_BASE_PATH "/sentinel"
+set_env WEB_PUBLIC_URL "https://combined-command.com/sentinel"
+# Move an old install from the root path to the subpage once.
+if grep -qx 'WEB_BASE_PATH=/' "$ENV_FILE" && grep -qx 'WEB_PUBLIC_URL=https://combined-command.com' "$ENV_FILE"; then
+  sed -i 's|^WEB_BASE_PATH=.*|WEB_BASE_PATH=/sentinel|' "$ENV_FILE"
+  sed -i 's|^WEB_PUBLIC_URL=.*|WEB_PUBLIC_URL=https://combined-command.com/sentinel|' "$ENV_FILE"
+  printf 'Moved the settings page to /sentinel.\n'
+fi
 if ! grep -q '^WEB_ADMIN_TOKEN=.\+' "${ENV_FILE}"; then
   ADMIN_TOKEN="$(node -e "import('node:crypto').then(c=>process.stdout.write(c.randomBytes(24).toString('hex')))")"
   set_env WEB_ADMIN_TOKEN "$ADMIN_TOKEN"
