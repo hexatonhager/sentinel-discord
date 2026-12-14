@@ -29,7 +29,7 @@ fail() { printf 'Error: %s\n' "$*" >&2; exit 1; }
 
 set_env() {
   local key="$1" value="$2"
-  if grep -q "^${key}=.\\+" "$ENV_FILE"; then return; fi
+  if grep -q "^${key}=.\+" "$ENV_FILE"; then return; fi
   if grep -q "^${key}=" "$ENV_FILE"; then
     sed -i "s|^${key}=.*|${key}=${value}|" "$ENV_FILE"
   else
@@ -52,27 +52,8 @@ export PATH="$(dirname "$NODE_BIN"):$PATH"
 
 cd "$APP_DIR"
 
-step "Look for a new version"
-git fetch --quiet origin main
-current="$(git rev-parse HEAD)"
-latest="$(git rev-parse origin/main)"
-if [[ "$current" == "$latest" ]]; then
-  printf 'Already up to date.\n'
-  if [[ -f "$UNIT_FILE" ]]; then
-    printf 'The systemd user service is installed. It starts at your next login.\n'
-  elif [[ -f "$APP_DIR/deploy/service-user.sh" ]]; then
-    bash "$APP_DIR/deploy/service-user.sh" start
-  fi
-  exit 0
-fi
-
-step "Apply the update"
-git merge --ff-only --quiet origin/main
-
-step "Install dependencies"
-npm install --omit=dev --no-audit --no-fund
-
 step "Point the settings page at /sentinel"
+web_before="$(grep -E '^WEB_(BASE_PATH|PUBLIC_URL)=' "$ENV_FILE" || true)"
 set_env WEB_PORT 8081
 set_env WEB_HOST 127.0.0.1
 set_env WEB_BASE_PATH /sentinel
@@ -83,6 +64,39 @@ if grep -qx 'WEB_BASE_PATH=/' "$ENV_FILE" && grep -qx 'WEB_PUBLIC_URL=https://co
   sed -i 's|^WEB_PUBLIC_URL=.*|WEB_PUBLIC_URL=https://combined-command.com/sentinel|' "$ENV_FILE"
   printf 'Moved the settings page to /sentinel.\n'
 fi
+web_after="$(grep -E '^WEB_(BASE_PATH|PUBLIC_URL)=' "$ENV_FILE" || true)"
+web_changed=0
+[[ "$web_before" == "$web_after" ]] || web_changed=1
+
+step "Look for a new version"
+git fetch --quiet origin main
+current="$(git rev-parse HEAD)"
+latest="$(git rev-parse origin/main)"
+if [[ "$current" == "$latest" ]]; then
+  printf 'Already up to date.\n'
+  if [[ -f "$UNIT_FILE" ]]; then
+    if systemctl --user show-environment >/dev/null 2>&1; then
+      systemctl --user restart sentinel.service
+      printf 'Restarted the systemd user service.\n'
+    else
+      printf 'The systemd user service is installed but not reachable.\n'
+      printf 'Switch to cron with: bash %s/deploy/autostart-user.sh\n' "$APP_DIR"
+    fi
+  elif [[ -f "$APP_DIR/deploy/service-user.sh" ]]; then
+    if [[ "$web_changed" -eq 1 ]]; then
+      bash "$APP_DIR/deploy/service-user.sh" restart
+    else
+      bash "$APP_DIR/deploy/service-user.sh" start
+    fi
+  fi
+  exit 0
+fi
+
+step "Apply the update"
+git merge --ff-only --quiet origin/main
+
+step "Install dependencies"
+npm install --omit=dev --no-audit --no-fund
 
 step "Register slash commands"
 set -a
