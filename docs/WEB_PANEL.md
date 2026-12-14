@@ -180,5 +180,5 @@ Warnings are kept.
 | `That Discord account cannot change the settings` | The account needs Manage Server, or its user ID must be in `WEB_ADMIN_USER_IDS` |
 | `That login link is old or not from this site` | Start again from the login page. The link lives 10 minutes |
 | ngrok says `ERR_NGROK_4018` | The authtoken is wrong or revoked. Add the new one again |
-| `403 Cross-site request blocked` | The proxy changes the `Host` header. Use the same name in the browser and the proxy |
+| `403 Cross-site request blocked` | `WEB_PUBLIC_URL` does not match the address in the browser. Set it to the exact address you open |
 | Too many tries | Wait 10 minutes, or restart the bot to clear the counter |
