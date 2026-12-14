@@ -40,7 +40,10 @@ feature. Create a token with the command in [Security](#security), add
 
 The page is a subpage of the main site, not the main page:
 <https://combined-command.com/sentinel>. The bot listens on `127.0.0.1:8081`.
-Caddy on the web server forwards the `/sentinel` path to the bot.
+The public path needs one route on the web server. The bot, the cron jobs and
+the update need no root. If you do not have root on the web server, you cannot
+edit its config yourself. Use a proxy rule in the hosting panel, or send the
+block to the person who runs the web server.
 
 The installers set these values in `.env`:
 
@@ -51,6 +54,9 @@ WEB_PUBLIC_URL=https://combined-command.com/sentinel
 
 ### Option A: a path on the main domain (recommended)
 
+This option needs the person who runs Caddy. If that is not you, send them the
+block under "If you do not have root on the web server".
+
 1. In the Caddyfile that serves `combined-command.com`, add this block before
    the other handlers:
 
@@ -60,7 +66,7 @@ handle /sentinel* {
 }
 ```
 
-2. Reload Caddy: `sudo systemctl reload caddy`.
+2. The person who runs Caddy reloads it. This is a root step.
 3. Restart the bot so it reads the values:
    `bash ~/sentinel/deploy/service-user.sh restart`.
 4. Open <https://combined-command.com/sentinel>.
@@ -70,7 +76,8 @@ keeps its links and login cookie under `/sentinel`. The main page does not
 change.
 
 This block uses `127.0.0.1` because Caddy and the bot are on the same server.
-If they are on different servers, read "If you cannot change the web server".
+If they are on different servers, read "If you do not have root on the web
+server".
 
 ### Option B: a subdomain
 
@@ -85,8 +92,8 @@ sentinel.combined-command.com {
 }
 ```
 
-3. Reload Caddy: `sudo systemctl reload caddy`. Caddy gets the HTTPS
-   certificate for the new name.
+3. The person who runs Caddy reloads it. Caddy gets the HTTPS certificate for
+   the new name. This is a root step.
 4. On the bot server, set these values in `.env`:
 
 ```
@@ -129,8 +136,9 @@ To start it after a reboot without root, make a systemd user unit
 Set `WEB_PUBLIC_URL=https://sentinel.combined-command.com` and
 `WEB_BASE_PATH=/` in `.env`, then restart the bot.
 
-### If you cannot change the web server
+### If you do not have root on the web server
 
+This is the no-root path. The bot is ready at `/sentinel` on its local port.
 Send this to the person who runs the Caddy server. It keeps the page under
 `/sentinel`:
 
@@ -140,9 +148,15 @@ handle /sentinel* {
 }
 ```
 
-Port 8081 must be reachable from the Caddy server, and only from it. Do not open
-it to the whole internet. Without help from that person, use Option C, but it
-gives a subdomain, not a path.
+If your host gives you a control panel, look for a reverse proxy or custom
+location setting. Add the path `/sentinel` and the target
+`http://IP_OF_THE_BOT_SERVER:8081`. The panel does the reload for you.
+
+If Caddy is on the same server, keep `WEB_HOST=127.0.0.1`. No firewall change
+is needed. If Caddy is on another server, set `WEB_HOST` to the private address
+that Caddy can reach, and the host must allow port 8081 from the Caddy server
+only. Do not open it to the whole internet. Without help from that person, use
+Option C, but it gives a subdomain, not a path.
 
 ## What you can change
 
