@@ -4,7 +4,9 @@
 #
 #   bash ~/sentinel/deploy/update-user.sh
 #
-# Or let cron run it every day. See docs/SSH_INSTALL.md, "Update later".
+# Or let cron run it every day. deploy/autostart-user.sh sets that up.
+# The script restarts the bot without root, so a cron update works while you
+# are logged out.
 #
 # Optional variables:
 #   APP_DIR   bot folder (default: the folder that holds this script)
@@ -14,12 +16,26 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 APP_DIR="${APP_DIR:-$SCRIPT_DIR}"
 ENV_FILE="$APP_DIR/.env"
+UNIT_FILE="$HOME/.config/systemd/user/sentinel.service"
+
+# cron does not set this; systemctl --user needs it.
+export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
 
 step() { printf '\n==> %s\n' "$*"; }
 fail() { printf 'Error: %s\n' "$*" >&2; exit 1; }
 
 [[ -d "$APP_DIR/.git" ]] || fail "$APP_DIR is not a git checkout."
 [[ -f "$ENV_FILE" ]] || fail "$ENV_FILE is missing. Run deploy/install-user.sh first."
+
+set_env() {
+  local key="$1" value="$2"
+  if grep -q "^${key}=.\\+" "$ENV_FILE"; then return; fi
+  if grep -q "^${key}=" "$ENV_FILE"; then
+    sed -i "s|^${key}=.*|${key}=${value}|" "$ENV_FILE"
+  else
+    printf '%s=%s\n' "$key" "$value" >> "$ENV_FILE"
+  fi
+}
 
 step "Find Node.js"
 NODE_BIN=""
@@ -42,14 +58,31 @@ current="$(git rev-parse HEAD)"
 latest="$(git rev-parse origin/main)"
 if [[ "$current" == "$latest" ]]; then
   printf 'Already up to date.\n'
+  if [[ -f "$UNIT_FILE" ]]; then
+    printf 'The systemd user service is installed. It starts at your next login.\n'
+  elif [[ -f "$APP_DIR/deploy/service-user.sh" ]]; then
+    bash "$APP_DIR/deploy/service-user.sh" start
+  fi
   exit 0
 fi
 
 step "Apply the update"
-git merge --ff-only --quiet origin main
+git merge --ff-only --quiet origin/main
 
 step "Install dependencies"
 npm install --omit=dev --no-audit --no-fund
+
+step "Point the settings page at /sentinel"
+set_env WEB_PORT 8081
+set_env WEB_HOST 127.0.0.1
+set_env WEB_BASE_PATH /sentinel
+set_env WEB_PUBLIC_URL https://combined-command.com/sentinel
+# Move an old install from the root path to the subpage once.
+if grep -qx 'WEB_BASE_PATH=/' "$ENV_FILE" && grep -qx 'WEB_PUBLIC_URL=https://combined-command.com' "$ENV_FILE"; then
+  sed -i 's|^WEB_BASE_PATH=.*|WEB_BASE_PATH=/sentinel|' "$ENV_FILE"
+  sed -i 's|^WEB_PUBLIC_URL=.*|WEB_PUBLIC_URL=https://combined-command.com/sentinel|' "$ENV_FILE"
+  printf 'Moved the settings page to /sentinel.\n'
+fi
 
 step "Register slash commands"
 set -a
@@ -59,19 +92,26 @@ set +a
 "$NODE_BIN" scripts/register-commands.js
 
 step "Restart the bot"
-# cron does not set this; systemctl --user needs it.
-export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
-log_hint="tail -f $APP_DIR/sentinel.log"
-if [[ -f "$HOME/.config/systemd/user/sentinel.service" ]] && systemctl --user show-environment >/dev/null 2>&1; then
-  systemctl --user restart sentinel
-  log_hint="journalctl --user -u sentinel -f"
-  sleep 2
-elif [[ -f "$APP_DIR/sentinel.pid" ]] && kill -0 "$(cat "$APP_DIR/sentinel.pid")" 2>/dev/null; then
-  bash "$APP_DIR/stop.sh"
-  ( cd "$APP_DIR" && nohup bash "$APP_DIR/start.sh" >> "$APP_DIR/sentinel.log" 2>&1 & echo $! > "$APP_DIR/sentinel.pid" )
-  sleep 2
+log_hint="tail -n 50 $APP_DIR/sentinel.log"
+if [[ -f "$UNIT_FILE" ]]; then
+  if systemctl --user show-environment >/dev/null 2>&1; then
+    systemctl --user restart sentinel.service
+    log_hint="journalctl --user -u sentinel -f"
+    sleep 2
+  else
+    printf 'The systemd user service is installed but not reachable.\n'
+    printf 'Switch to cron with: bash %s/deploy/autostart-user.sh\n' "$APP_DIR"
+  fi
+elif [[ -f "$APP_DIR/deploy/service-user.sh" ]]; then
+  bash "$APP_DIR/deploy/service-user.sh" restart
 else
-  printf 'The bot is not running. Start it with: bash %s/start.sh\n' "$APP_DIR"
+  if [[ -f "$APP_DIR/sentinel.pid" ]] && kill -0 "$(cat "$APP_DIR/sentinel.pid")" 2>/dev/null; then
+    bash "$APP_DIR/stop.sh"
+    ( cd "$APP_DIR" && nohup bash "$APP_DIR/start.sh" >> "$APP_DIR/sentinel.log" 2>&1 & echo $! > "$APP_DIR/sentinel.pid" )
+    sleep 2
+  else
+    printf 'The bot is not running. Start it with: bash %s/deploy/service-user.sh start\n' "$APP_DIR"
+  fi
 fi
 
 step "Check the bot login and permissions"
