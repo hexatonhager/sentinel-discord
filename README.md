@@ -13,9 +13,14 @@ A Discord bot that moderates a server automatically and reports live server heal
 ## Quick start on a server
 
 ```bash
-git clone https://github.com/hexatonhager/sentinel-discord.git
-cd sentinel-discord
+git clone https://github.com/hexatonhager/sentinel-discord.git ~/sentinel
+cd ~/sentinel
+
+# With root:
 sudo bash deploy/install.sh
+
+# Without root:
+bash deploy/install-user.sh
 ```
 
 The full runbook, including the Discord application setup and the invite URL, is in [docs/SSH_INSTALL.md](docs/SSH_INSTALL.md).
@@ -111,7 +116,8 @@ scripts/
   register-commands.js
   check.js            token-free smoke test
 deploy/
-  install.sh          server installer
+  install.sh          root installer with a system service
+  install-user.sh     no-root installer for a home folder
   update.sh           update script
   sentinel.service    systemd unit
 docs/
