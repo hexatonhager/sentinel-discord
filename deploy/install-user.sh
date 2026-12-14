@@ -101,8 +101,14 @@ set_env() {
 }
 set_env WEB_PORT "${WEB_PORT:-8081}"
 set_env WEB_HOST "127.0.0.1"
-set_env WEB_BASE_PATH "/"
-set_env WEB_PUBLIC_URL "https://combined-command.com"
+set_env WEB_BASE_PATH "/sentinel"
+set_env WEB_PUBLIC_URL "https://combined-command.com/sentinel"
+# Move an old install from the root path to the subpage once.
+if grep -qx 'WEB_BASE_PATH=/' "$ENV_FILE" && grep -qx 'WEB_PUBLIC_URL=https://combined-command.com' "$ENV_FILE"; then
+  sed -i 's|^WEB_BASE_PATH=.*|WEB_BASE_PATH=/sentinel|' "$ENV_FILE"
+  sed -i 's|^WEB_PUBLIC_URL=.*|WEB_PUBLIC_URL=https://combined-command.com/sentinel|' "$ENV_FILE"
+  printf 'Moved the settings page to /sentinel.\n'
+fi
 if ! grep -q '^WEB_ADMIN_TOKEN=.\+' "$ENV_FILE"; then
   ADMIN_TOKEN="$("$NODE_BIN" -e "import('node:crypto').then(c=>process.stdout.write(c.randomBytes(24).toString('hex')))")"
   set_env WEB_ADMIN_TOKEN "$ADMIN_TOKEN"
@@ -126,6 +132,7 @@ cd "\$DIR"
 set -a
 . "\$DIR/.env"
 set +a
+echo "\$\$" > "\$DIR/sentinel.pid"
 exec "${NODE_BIN}" src/index.js
 EOF
 cat > "$APP_DIR/stop.sh" <<'EOF'
@@ -144,9 +151,7 @@ fi
 EOF
 chmod +x "$APP_DIR/start.sh" "$APP_DIR/stop.sh"
 
-started=0
-
-if command -v systemctl >/dev/null 2>&1 && systemctl --user show-environment >/dev/null 2>&1; then
+install_user_unit() {
   step "Install a systemd user service"
   mkdir -p "$UNIT_DIR"
   cat > "$UNIT_DIR/sentinel.service" <<EOF
@@ -169,23 +174,33 @@ EOF
   systemctl --user enable --now sentinel.service
   sleep 2
   systemctl --user --no-pager --full status sentinel.service || true
-  started=1
+}
 
-  linger="$(loginctl show-user "$USER" -p Linger 2>/dev/null | cut -d= -f2 || true)"
-  if [[ "$linger" != "yes" ]]; then
-    printf '\nWarning: this service stops when you log out.\n'
-    printf 'Ask an administrator to run:  sudo loginctl enable-linger %s\n' "$USER"
-    printf 'Or keep the bot alive with:  bash %s/start.sh\n' "$APP_DIR"
-  fi
+started=0
+mode="nohup"
+export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+linger="$(loginctl show-user "$USER" -p Linger 2>/dev/null | cut -d= -f2 || true)"
+
+if [[ "$linger" == "yes" ]] && command -v systemctl >/dev/null 2>&1 && systemctl --user show-environment >/dev/null 2>&1; then
+  install_user_unit
+  mode="systemd"
+  started=1
+elif command -v crontab >/dev/null 2>&1; then
+  step "Keep the bot online with cron (no root needed)"
+  bash "$APP_DIR/deploy/autostart-user.sh"
+  mode="cron"
+  started=1
+elif command -v systemctl >/dev/null 2>&1 && systemctl --user show-environment >/dev/null 2>&1; then
+  install_user_unit
+  printf '\nWarning: this service stops when you log out.\n'
+  printf 'Ask an administrator to run:  loginctl enable-linger %s\n' "$USER"
+  printf 'Or install cron jobs later:  bash %s/deploy/autostart-user.sh\n' "$APP_DIR"
+  mode="systemd"
+  started=1
 else
-  step "Start with nohup (no user systemd found)"
-  if [[ -f "$APP_DIR/sentinel.pid" ]] && kill -0 "$(cat "$APP_DIR/sentinel.pid")" 2>/dev/null; then
-    printf 'Sentinel is already running (pid %s).\n' "$(cat "$APP_DIR/sentinel.pid")"
-  else
-    ( cd "$APP_DIR" && nohup bash "$APP_DIR/start.sh" >> "$APP_DIR/sentinel.log" 2>&1 & echo $! > "$APP_DIR/sentinel.pid" )
-    sleep 2
-    printf 'Started. Logs: tail -f %s/sentinel.log\n' "$APP_DIR"
-  fi
+  step "Start with nohup (no user systemd and no cron)"
+  bash "$APP_DIR/deploy/service-user.sh" start
+  mode="nohup"
   started=1
 fi
 
@@ -197,19 +212,31 @@ set +a
 verify_ok=1
 if ! "$NODE_BIN" scripts/verify.js; then verify_ok=0; fi
 
+if [[ "$mode" == "systemd" ]]; then
+  logs_hint="systemctl --user status sentinel"
+  restart_hint="systemctl --user restart sentinel"
+  online_hint="The systemd user service starts when you log in."
+else
+  logs_hint="bash ${APP_DIR}/deploy/service-user.sh status"
+  restart_hint="bash ${APP_DIR}/deploy/service-user.sh restart"
+  online_hint="Cron keeps it online after logout and after a reboot."
+fi
+
 cat <<EOF
 
 Sentinel is installed in ${APP_DIR}.
 No root was needed.
+${online_hint}
 
-  Logs:     systemctl --user status sentinel     (or: tail -f ${APP_DIR}/sentinel.log)
-  Restart:  systemctl --user restart sentinel    (or: bash ${APP_DIR}/stop.sh && bash ${APP_DIR}/start.sh)
+  Logs:     ${logs_hint}     (or: tail -n 50 ${APP_DIR}/sentinel.log)
+  Restart:  ${restart_hint}
   Health:   curl -s http://127.0.0.1:${HEALTH_PORT:-8080}/health
   Check:    cd ${APP_DIR} && node scripts/verify.js
-  Panel:    http://127.0.0.1:${WEB_PORT:-8081}/   (login token: WEB_ADMIN_TOKEN in .env)
+  Panel:    http://127.0.0.1:${WEB_PORT:-8081}/sentinel/   (login token: WEB_ADMIN_TOKEN in .env)
   Config:   ${ENV_FILE}
-  Stop:     bash ${APP_DIR}/stop.sh
+  Stop:     bash ${APP_DIR}/deploy/service-user.sh stop
   Update:   bash ${APP_DIR}/deploy/update-user.sh
+  Autostart: bash ${APP_DIR}/deploy/autostart-user.sh
 
 Next: add the bot to your server with the link in the check output, then run /stats in Discord.
 To use the settings page on combined-command.com, read docs/WEB_PANEL.md.
