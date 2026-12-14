@@ -6,6 +6,8 @@ A Discord bot that moderates a server automatically and reports live server heal
 - **Raid protection**: detects join floods, then times out new accounts while the raid lasts.
 - **Live health**: `/stats` shows bot status, gateway ping, CPU, memory, uptime, message rate, error count, member counts, boosts and how much protection is configured.
 - **Health endpoint**: `GET /health` returns JSON for Uptime Kuma, Better Stack or your own monitor.
+- **Settings page**: a small web page for every setting, with the same live health numbers.
+- **Install check**: `npm run verify` proves that the token, the intents and the bot permissions are correct, and names the fix when they are not.
 - **Stat channels**: optional voice/text channel names that update every 10 minutes.
 - **Moderation tools**: `/warn`, `/warnings`, `/unwarn`, `/timeout`, `/kick`, `/ban`, `/purge`, `/raidmode`.
 - **One JSON state file**: no database to install. Back up `data/state.json`.
@@ -23,7 +25,7 @@ sudo bash deploy/install.sh
 bash deploy/install-user.sh
 ```
 
-The full runbook, including the Discord application setup and the invite URL, is in [docs/SSH_INSTALL.md](docs/SSH_INSTALL.md).
+The full runbook, including the Discord application setup and the invite URL, is in [docs/SSH_INSTALL.md](docs/SSH_INSTALL.md). The settings page and the domain setup are in [docs/WEB_PANEL.md](docs/WEB_PANEL.md).
 
 ## Run locally
 
@@ -44,6 +46,11 @@ Node.js 20.6 or newer is required. Node.js 22 LTS is recommended.
 | `DISCORD_CLIENT_ID` | required | Application ID |
 | `DISCORD_DEV_GUILD_ID` | empty | Register commands to one server instantly |
 | `HEALTH_PORT` | `0` | Port for `/health`. `0` turns it off |
+| `WEB_PORT` | `0` | Port for the settings page. The installers set `8081` |
+| `WEB_HOST` | `127.0.0.1` | Address for the settings page. Keep it on localhost |
+| `WEB_ADMIN_TOKEN` | empty | Login token for the settings page, 16+ characters |
+| `WEB_PUBLIC_URL` | empty | Address shown in the page. It does not change the server |
+| `WEB_BASE_PATH` | `/` | Path prefix when a proxy mounts the page under a path |
 | `STATS_INTERVAL_SECONDS` | `600` | Stat channel refresh interval, minimum 600 |
 | `LOG_LEVEL` | `info` | `error`, `warn`, `info` or `debug` |
 | `DATA_DIR` | `./data` | State file folder |
@@ -107,6 +114,12 @@ src/
   store.js            JSON settings and warning records
   stats.js            guild metrics, embeds, stat channels
   http.js             /health endpoint
+  intents.js          gateway intents shared with the check
+  settings-schema.js  the editable settings, used by /config and the panel
+  web/
+    server.js         settings page: login, save, reset
+    pages.js          HTML for the page
+    forms.js          form validation
   automod/
     index.js          message and join event wiring
     rules.js          detection rules
@@ -115,13 +128,16 @@ src/
 scripts/
   register-commands.js
   check.js            token-free smoke test
+  verify.js           live login, intent and permission check
 deploy/
   install.sh          root installer with a system service
   install-user.sh     no-root installer for a home folder
   update.sh           update script
   sentinel.service    systemd unit
+  cloudflared-config.yml  tunnel example for the panel
 docs/
   SSH_INSTALL.md      full deployment runbook
+  WEB_PANEL.md        settings page and domain setup
 ```
 
 ## Checks
@@ -130,13 +146,21 @@ docs/
 npm run check
 ```
 
-This tests the command registry, the detection rules and the health score without a token.
+This tests the command registry, the detection rules, the settings form and the health score without a token.
+
+To prove that the real bot can log in and use its permissions:
+
+```bash
+npm run verify
+```
+
+It reads `.env`, logs in with the bot token, and prints `OK` or `FAIL` with a fix for each problem. The installers run it at the end.
 
 ## Roadmap
 
 Ideas for the periodic updates:
 
-- Web dashboard with charts for member counts and automod actions
+- Charts for member counts and automod actions
 - Persist daily counters across restarts
 - Image and attachment scanning
 - Per-rule escalation instead of one shared warning ladder
