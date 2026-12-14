@@ -28,3 +28,22 @@ Read the login token on the server. Do not paste it into a chat:
 ```bash
 grep '^WEB_ADMIN_TOKEN=' ~/sentinel/.env
 ```
+
+## Put it on combined-command.com
+
+On 14 December 2026 `combined-command.com` resolves to `34.130.199.228` through GoDaddy nameservers, and the HTTPS server there is Caddy. That server must forward a name or a path to the bot.
+
+### Option A: a subdomain (recommended)
+
+1. In GoDaddy DNS, add an `A` record: host `sentinel`, value `34.130.199.228`.
+2. In the Caddyfile that serves `combined-command.com`, add:
+
+```
+sentinel.combined-command.com {
+    reverse_proxy 127.0.0.1:8081
+}
+```
+
+3. Reload Caddy: `sudo systemctl reload caddy`. Caddy gets the HTTPS certificate for the new name.
+4. On the bot server, set `WEB_PUBLIC_URL=https://sentinel.combined-command.com` in `.env`, then restart the bot.
+5. Open <https://sentinel.combined-command.com>.
