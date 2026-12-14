@@ -68,3 +68,9 @@ WEB_PUBLIC_URL=https://combined-command.com/sentinel
 3. Open <https://combined-command.com/sentinel>.
 
 Caddy passes the path unchanged. The bot removes the `/sentinel` prefix.
+
+### Option C: Cloudflare Tunnel
+
+Use this only when you cannot edit Caddy. It needs the domain to use Cloudflare nameservers. Warning: changing the nameservers moves all DNS for `combined-command.com`. The current Caddy site stops unless you recreate it in Cloudflare.
+
+In Cloudflare Zero Trust, open Networks -> Tunnels and create a tunnel. Add a public hostname `sentinel.combined-command.com` with service `http://127.0.0.1:8081`. Run the connector on the bot server with the command Cloudflare shows, then set `WEB_PUBLIC_URL=https://sentinel.combined-command.com` in `.env` and restart the bot. The official guide is at <https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/>.
