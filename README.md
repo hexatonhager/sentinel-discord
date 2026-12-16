@@ -107,6 +107,7 @@ Node.js 20.6 or newer is required. Node.js 22 LTS is recommended.
 | `/autoresponder add`, `remove`, `list` | Manage Server | Reply automatically when someone types an exact message |
 | `/rolemenu create`, `delete`, `list` | Manage Server | Post a menu where members pick their own roles |
 | `/tempvoice set`, `off`, `view` | Manage Server | Set up join-to-create temporary voice rooms |
+| `/facelift` | Manage Server | Set up the full community layout once: categories, channels, roles, rules, welcome message, role menu, staff area and temporary voice channel. Use `preview:true` to see the plan first, and `force:true` to add anything missing later |
 
 ### Permissions the bot needs
 

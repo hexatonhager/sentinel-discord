@@ -26,6 +26,9 @@ export const DEFAULT_SETTINGS = {
     channelId: null,
     nameTemplate: "{user}'s room",
   },
+  facelift: {
+    appliedAt: null,
+  },
   automod: {
     spam: { enabled: true, maxMessages: 6, windowSeconds: 8, action: 'timeout', timeoutMinutes: 10 },
     duplicates: { enabled: true, maxDuplicates: 3, windowSeconds: 20, action: 'warn' },

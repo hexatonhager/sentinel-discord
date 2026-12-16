@@ -7,6 +7,7 @@ import { autoroleCommand } from './autorole.js';
 import { autoresponderCommand } from './autoresponder.js';
 import { rolemenuCommand } from './rolemenu.js';
 import { tempvoiceCommand } from './tempvoice.js';
+import { faceliftCommand } from './facelift.js';
 
 export const commandList = [
   statsCommand,
@@ -18,6 +19,7 @@ export const commandList = [
   autoresponderCommand,
   rolemenuCommand,
   tempvoiceCommand,
+  faceliftCommand,
 ];
 
 const seen = new Set();

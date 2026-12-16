@@ -10,8 +10,8 @@ import { escapeHtml } from '../src/web/pages.js';
 import { canAssignRole, normalizeTrigger, parseColor, renderTemplate } from '../src/features/util.js';
 
 const commands = commandData();
-assert.ok(commands.length >= 14, 'expected at least 14 commands');
-for (const name of ['build', 'welcome', 'autorole', 'autoresponder', 'rolemenu', 'tempvoice']) {
+assert.ok(commands.length >= 15, 'expected at least 15 commands');
+for (const name of ['build', 'welcome', 'autorole', 'autoresponder', 'rolemenu', 'tempvoice', 'facelift']) {
   assert.ok(commands.some((command) => command.name === name), `missing command ${name}`);
 }
 for (const command of commands) {
