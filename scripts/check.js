@@ -7,12 +7,41 @@ import { protectionScore } from '../src/stats.js';
 import { ACTIONS, CHANNEL_TARGETS, LIMITS, TOGGLES, getByPath } from '../src/settings-schema.js';
 import { applySettingsForm } from '../src/web/forms.js';
 import { escapeHtml } from '../src/web/pages.js';
-import { canAssignRole, normalizeTrigger, parseColor, renderTemplate } from '../src/features/util.js';
+import {
+  canAssignRole,
+  formatDuration,
+  isDirectAudioUrl,
+  normalizeTrigger,
+  parseColor,
+  parseDice,
+  parseDuration,
+  renderTemplate,
+} from '../src/features/util.js';
 import { FACELIFT_PLAN } from '../src/features/facelift.js';
 
 const commands = commandData();
-assert.ok(commands.length >= 15, 'expected at least 15 commands');
-for (const name of ['build', 'welcome', 'autorole', 'autoresponder', 'rolemenu', 'tempvoice', 'facelift']) {
+assert.ok(commands.length >= 29, 'expected at least 29 commands');
+for (const name of [
+  'build',
+  'welcome',
+  'autorole',
+  'autoresponder',
+  'rolemenu',
+  'tempvoice',
+  'facelift',
+  'help',
+  'ping',
+  'serverinfo',
+  'userinfo',
+  'avatar',
+  'poll',
+  'remindme',
+  'suggest',
+  'roll',
+  'coinflip',
+  'eightball',
+  'music',
+]) {
   assert.ok(commands.some((command) => command.name === name), `missing command ${name}`);
 }
 for (const command of commands) {
@@ -140,5 +169,24 @@ assert.ok(faceliftChannelNames.includes('admin-commands'));
 const staffCategory = FACELIFT_PLAN.categories.find((category) => category.key === 'staff');
 assert.equal(staffCategory.private, true);
 assert.ok(staffCategory.channels.some((channel) => channel.name === 'admin-commands'));
+const musicCategory = FACELIFT_PLAN.categories.find((category) => category.key === 'music');
+assert.ok(musicCategory.channels.some((channel) => channel.name === 'music'));
+assert.ok(musicCategory.channels.some((channel) => channel.name === 'Music Lounge' && channel.type === 'voice'));
+assert.equal(DEFAULT_SETTINGS.suggestionsChannelId, null);
+
+// Member and music helpers.
+assert.equal(parseDuration('10m'), 600_000);
+assert.equal(parseDuration('2h'), 7_200_000);
+assert.equal(parseDuration('0m'), null);
+assert.equal(parseDuration('soon'), null);
+assert.equal(formatDuration(65), '1:05');
+assert.equal(formatDuration(3_661), '1:01:01');
+assert.deepEqual(parseDice('2d6'), { count: 2, sides: 6 });
+assert.deepEqual(parseDice(''), { count: 1, sides: 20 });
+assert.equal(parseDice('0d6'), null);
+assert.equal(parseDice('11d6'), null);
+assert.equal(isDirectAudioUrl('https://example.com/song.mp3?token=1'), true);
+assert.equal(isDirectAudioUrl('https://soundcloud.com/artist/song'), false);
+assert.equal(isDirectAudioUrl('not a link'), false);
 
 console.log(`ok: ${commands.length} commands, automod rules, settings form, community tools and health checks pass`);

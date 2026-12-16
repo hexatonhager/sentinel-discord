@@ -8,6 +8,8 @@ import { autoresponderCommand } from './autoresponder.js';
 import { rolemenuCommand } from './rolemenu.js';
 import { tempvoiceCommand } from './tempvoice.js';
 import { faceliftCommand } from './facelift.js';
+import { memberCommands } from './member.js';
+import { musicCommand } from './music.js';
 
 export const commandList = [
   statsCommand,
@@ -20,6 +22,8 @@ export const commandList = [
   rolemenuCommand,
   tempvoiceCommand,
   faceliftCommand,
+  ...memberCommands,
+  musicCommand,
 ];
 
 const seen = new Set();

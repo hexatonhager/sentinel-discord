@@ -11,6 +11,7 @@ export const CHANNEL_TARGETS = {
   'stat-health': { path: ['statChannels', 'health'], label: 'Health counter channel' },
   welcome: { path: ['welcome', 'channelId'], label: 'Welcome channel' },
   leave: { path: ['welcome', 'leaveChannelId'], label: 'Leave message channel' },
+  suggestions: { path: ['suggestionsChannelId'], label: 'Suggestions channel' },
 };
 
 export const TOGGLES = {

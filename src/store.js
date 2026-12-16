@@ -19,6 +19,7 @@ export const DEFAULT_SETTINGS = {
     leaveChannelId: null,
     leaveMessage: '**{username}** left {server}.',
   },
+  suggestionsChannelId: null,
   autoRoles: [],
   autoResponses: [],
   roleMenus: [],

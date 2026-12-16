@@ -107,7 +107,10 @@ Node.js 20.6 or newer is required. Node.js 22 LTS is recommended.
 | `/autoresponder add`, `remove`, `list` | Manage Server | Reply automatically when someone types an exact message |
 | `/rolemenu create`, `delete`, `list` | Manage Server | Post a menu where members pick their own roles |
 | `/tempvoice set`, `off`, `view` | Manage Server | Set up join-to-create temporary voice rooms |
-| `/facelift` | Manage Server | Set up the full community layout once: categories, channels, roles, rules, welcome message, member command list, admin command list, role menu, staff area and temporary voice channel. Use `preview:true` to see the plan first, and `force:true` to add anything missing later |
+| `/facelift` | Manage Server | Set up the full community layout once: categories, channels, roles, rules, welcome message, member command list, admin command list, role menu, music area, staff area and temporary voice channel. Use `preview:true` to see the plan first, and `force:true` to add anything missing later |
+| `/help`, `/ping`, `/serverinfo`, `/userinfo`, `/avatar` | everyone | Member help and server or member details |
+| `/poll`, `/remindme`, `/suggest`, `/roll`, `/coinflip`, `/eightball` | everyone | Polls, reminders, suggestions and fun commands |
+| `/music play`, `pause`, `resume`, `skip`, `queue`, `volume`, `stop`, `leave` | everyone | Play music in a voice channel. Type a song name to search SoundCloud, or paste a SoundCloud or direct audio link |
 
 ### Permissions the bot needs
 
@@ -117,7 +120,10 @@ Node.js 20.6 or newer is required. Node.js 22 LTS is recommended.
 - **Manage Channels**: `/build channel`, welcome/leave channel checks and temporary voice rooms.
 - **Manage Roles**: `/build role`, `/autorole` and `/rolemenu`.
 - **Move Members**: move a member into their new temporary voice room.
+- **Connect** and **Speak**: join a voice channel and play music.
 - **Manage Server**: only needed for the admin commands to appear for server managers (Discord checks the user's permission, not the bot's).
+
+Music needs **FFmpeg** and **yt-dlp** on the host, plus the `@discordjs/voice` and `opusscript` npm packages. The bot searches SoundCloud for song names and also plays SoundCloud links and direct audio links. YouTube blocks the bot server, so YouTube links do not play.
 
 Keep the Sentinel bot role above any role it must give or take. For temporary voice rooms, the bot also needs View Channel on the join-to-create channel.
 

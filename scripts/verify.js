@@ -22,9 +22,11 @@ const REQUIRED_PERMISSIONS = [
   ['Manage Channels', PermissionFlagsBits.ManageChannels],
   ['Manage Roles', PermissionFlagsBits.ManageRoles],
   ['Move Members', PermissionFlagsBits.MoveMembers],
+  ['Connect', PermissionFlagsBits.Connect],
+  ['Speak', PermissionFlagsBits.Speak],
 ];
 
-const INVITE_URL = `https://discord.com/api/oauth2/authorize?client_id=${config.clientId}&permissions=1099796933654&scope=bot%20applications.commands`;
+const INVITE_URL = `https://discord.com/api/oauth2/authorize?client_id=${config.clientId}&permissions=1099800079382&scope=bot%20applications.commands`;
 
 let failed = false;
 

@@ -50,3 +50,45 @@ export function canAssignRole(guild, role) {
   if (guild.ownerId === me.id) return true;
   return me.roles.highest.position > role.position;
 }
+
+/** Parse a short delay such as 10m, 2h or 1d into milliseconds. */
+export function parseDuration(text) {
+  const match = /^(\d+)\s*([smhd])$/i.exec(String(text ?? '').trim());
+  if (!match) return null;
+  const value = Number.parseInt(match[1], 10);
+  const unit = match[2].toLowerCase();
+  const factor = { s: 1_000, m: 60_000, h: 3_600_000, d: 86_400_000 }[unit];
+  return value > 0 ? value * factor : null;
+}
+
+/** Format seconds as m:ss or h:mm:ss. */
+export function formatDuration(totalSeconds) {
+  if (!Number.isFinite(totalSeconds) || totalSeconds < 0) return '';
+  const seconds = Math.round(totalSeconds);
+  const hours = Math.floor(seconds / 3_600);
+  const minutes = Math.floor((seconds % 3_600) / 60);
+  const rest = seconds % 60;
+  if (hours > 0) return `${hours}:${String(minutes).padStart(2, '0')}:${String(rest).padStart(2, '0')}`;
+  return `${minutes}:${String(rest).padStart(2, '0')}`;
+}
+
+/** Parse dice such as 1d20 or 2d6. */
+export function parseDice(text) {
+  const match = /^(\d{1,2})d(\d{1,3})$/i.exec(String(text ?? '').trim() || '1d20');
+  if (!match) return null;
+  const count = Number.parseInt(match[1], 10);
+  const sides = Number.parseInt(match[2], 10);
+  if (count < 1 || count > 10 || sides < 2 || sides > 100) return null;
+  return { count, sides };
+}
+
+/** True for a direct audio file URL (mp3, ogg, wav, m4a, etc.). */
+export function isDirectAudioUrl(text) {
+  try {
+    const url = new URL(text);
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return false;
+    return /\.(mp3|ogg|oga|opus|wav|m4a|aac|flac)$/i.test(url.pathname);
+  } catch {
+    return false;
+  }
+}

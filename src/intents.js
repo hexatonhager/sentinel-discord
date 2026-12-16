@@ -12,6 +12,7 @@ export function buildIntents() {
     GatewayIntentBits.GuildModeration,
     GatewayIntentBits.GuildMessages,
     GatewayIntentBits.MessageContent,
+    GatewayIntentBits.GuildVoiceStates,
   ];
   if (config.presence) intents.push(GatewayIntentBits.GuildPresences);
   return intents;

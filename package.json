@@ -16,7 +16,9 @@
     "verify": "node scripts/verify.js"
   },
   "dependencies": {
+    "@discordjs/voice": "^0.19.2",
     "discord.js": "^14.28.1",
-    "dotenv": "^16.4.5"
+    "dotenv": "^16.4.5",
+    "opusscript": "^0.0.8"
   }
 }

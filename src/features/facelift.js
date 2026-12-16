@@ -85,6 +85,20 @@ export const FACELIFT_PLAN = {
       ],
     },
     {
+      key: 'music',
+      name: '🎵 MUSIC',
+      channels: [
+        {
+          key: 'music',
+          name: 'music',
+          type: 'text',
+          readOnly: true,
+          topic: 'Music commands. Use /music play in any voice channel.',
+        },
+        { key: 'music-lounge', name: 'Music Lounge', type: 'voice' },
+      ],
+    },
+    {
       key: 'staff',
       name: '🛡️ STAFF',
       private: true,
@@ -207,21 +221,28 @@ async function makeReadOnly(channel, guild, botId, staffRoles) {
 }
 
 async function postEmbed(channel, title, description) {
+  const embed = new EmbedBuilder()
+    .setColor(COLORS.info)
+    .setTitle(title)
+    .setDescription(description)
+    .setFooter({ text: FOOTER });
   try {
     const messages = await channel.messages.fetch({ limit: 50 });
-    const exists = messages.some(
+    const existing = messages.find(
       (message) =>
         message.author?.id === channel.client.user.id &&
         message.embeds?.[0]?.footer?.text === FOOTER &&
         message.embeds?.[0]?.title === title,
     );
-    if (exists) return 'skipped';
+    if (existing) {
+      if (existing.embeds?.[0]?.description === description) return 'skipped';
+      await existing.edit({ embeds: [embed] });
+      return 'updated';
+    }
   } catch {
     /* If history is hidden, post the message and let Discord return a clear error. */
   }
-  await channel.send({
-    embeds: [new EmbedBuilder().setColor(COLORS.info).setTitle(title).setDescription(description).setFooter({ text: FOOTER })],
-  });
+  await channel.send({ embeds: [embed] });
   return 'posted';
 }
 
@@ -399,6 +420,7 @@ export async function applyFacelift(guild, { actor = 'Sentinel' } = {}) {
   const introductions = channel('introductions', 'text');
   const bugs = channel('bug-reports', 'text');
   const suggestions = channel('suggestions', 'text');
+  const musicChannel = channel('music', 'text');
 
   if (welcome) {
     const rulesMention = rules ? `<#${rules.id}>` : '#rules';
@@ -432,9 +454,25 @@ export async function applyFacelift(guild, { actor = 'Sentinel' } = {}) {
 
   if (commandsChannel) {
     const rolesMention = rolesChannel ? `<#${rolesChannel.id}>` : '#roles';
+    const musicMention = musicChannel ? `<#${musicChannel.id}>` : '#music';
+    const suggestionsMention = suggestions ? `<#${suggestions.id}>` : '#suggestions';
     const description = [
-      '**Member slash commands**',
-      '• `/stats` — Show live health and activity stats for this server. Add `public:true` to show the result to everyone.',
+      '**Member slash commands — everyone can use**',
+      '• `/help` — Show this list.',
+      '• `/ping` — Check the bot speed.',
+      '• `/stats` — Show live health and activity stats for this server. Add `public:true` to show it to everyone.',
+      '• `/serverinfo` — Show details about this server.',
+      '• `/userinfo [user]` — Show details about a member.',
+      '• `/avatar [user]` — Show a profile picture.',
+      '• `/poll` — Make a poll with buttons for up to five choices.',
+      '• `/remindme` — Get a reminder later (for example `10m` or `2h`).',
+      '• `/suggest` — Post an idea in ' + suggestionsMention + '.',
+      '• `/roll` — Roll dice like `1d20` or `2d6`.',
+      '• `/coinflip` — Flip a coin.',
+      '• `/eightball` — Ask the magic 8-ball a question.',
+      '• `/music play` — Play a song in your voice channel. Type a song name to search SoundCloud, or paste a SoundCloud link or direct audio link. Also `pause`, `resume`, `skip`, `queue`, `volume`, `stop` and `leave`. See ' +
+        musicMention +
+        '.',
       '',
       '**Other member tools**',
       `• Role picker — Use the menu in ${rolesMention} to add or remove roles.`,
@@ -443,8 +481,9 @@ export async function applyFacelift(guild, { actor = 'Sentinel' } = {}) {
       'Admin and moderator commands are listed in the staff area.',
     ].join('\n');
     const result = await postEmbed(commandsChannel, 'Member commands', description);
-    if (result === 'posted') summary.posts.push('Command list in #commands');
-    else summary.postsSkipped += 1;
+    if (result === 'posted' || result === 'updated') {
+      summary.posts.push(result === 'updated' ? 'Updated command list in #commands' : 'Command list in #commands');
+    } else summary.postsSkipped += 1;
   }
 
   if (adminCommandsChannel) {
@@ -520,6 +559,27 @@ export async function applyFacelift(guild, { actor = 'Sentinel' } = {}) {
     else summary.postsSkipped += 1;
   }
 
+  if (musicChannel) {
+    const description = [
+      'Join a voice channel, then use these commands:',
+      '',
+      '• `/music play <song or link>` — Play a song or add it to the queue. Type a song name to search SoundCloud, or paste a SoundCloud link or a direct audio link.',
+      '• `/music pause` — Pause the current song.',
+      '• `/music resume` — Resume the paused song.',
+      '• `/music skip` — Skip to the next song.',
+      '• `/music queue` — Show what is playing and what is next.',
+      '• `/music volume <1-100>` — Change the volume.',
+      '• `/music stop` — Stop the music and clear the queue.',
+      '• `/music leave` — Leave the voice channel.',
+      '',
+      '**Music Lounge** is the voice room for listening together. The bot leaves by itself when everyone leaves the room.',
+    ].join('\n');
+    const result = await postEmbed(musicChannel, 'Music commands', description);
+    if (result === 'posted' || result === 'updated') {
+      summary.posts.push(result === 'updated' ? 'Updated music guide in #music' : 'Music guide in #music');
+    } else summary.postsSkipped += 1;
+  }
+
   if (rolesChannel) {
     const pickRoles = PICK_ROLE_NAMES.map((name) => roleByName.get(name)).filter(Boolean);
     if (pickRoles.length > 0) {
@@ -543,6 +603,10 @@ export async function applyFacelift(guild, { actor = 'Sentinel' } = {}) {
   if (memberRole && !settings.autoRoles.includes(memberRole.id)) {
     settings.autoRoles.push(memberRole.id);
     summary.settingsChanged.push('Join role: Member');
+  }
+  if (suggestions && settings.suggestionsChannelId !== suggestions.id) {
+    settings.suggestionsChannelId = suggestions.id;
+    summary.settingsChanged.push('Suggestions channel');
   }
   const modLog = channel('mod-log', 'text');
   const alerts = channel('alerts', 'text');
