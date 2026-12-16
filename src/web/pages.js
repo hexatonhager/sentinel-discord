@@ -40,7 +40,11 @@ h3 { font-size: 15px; margin: 0 0 6px; }
 a { color: #8ea1ff; }
 code { font-size: 13px; background: #0c0e13; border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; }
 .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 18px; margin-bottom: 16px; }
-header { display:flex; justify-content:space-between; align-items:center; gap:16px; margin-bottom:16px; }
+header { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:16px; margin-bottom:16px; }
+.header-actions { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+.header-actions button { min-height:44px; }
+a.back-link { display:inline-flex; align-items:center; justify-content:center; min-height:44px; padding:0 14px; border-radius:8px; border:1px solid var(--line); color:var(--text); font-weight:600; text-decoration:none; }
+a.back-link:hover { border-color:var(--accent); color:#fff; }
 .stats { display:grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 10px; margin-bottom: 16px; }
 .stat { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
 .stat b { display:block; font-size: 18px; }
@@ -140,6 +144,7 @@ export function renderLogin({ base, error = '', publicUrl = '', discord = false,
     ${body}
     ${publicUrl ? `<p class="muted small">${escapeHtml(publicUrl)}</p>` : ''}
   </section>
+  <p><a class="back-link" href="/">Back to main site</a></p>
 </main>`,
   });
 }
@@ -180,7 +185,10 @@ export function renderDashboard({
       <p class="muted">${guild ? escapeHtml(guild.name) : 'No server connected yet'}</p>
       ${user && user.id !== 'token' ? `<p class="muted small">Signed in as ${escapeHtml(user.name)}</p>` : ''}
     </div>
-    <form method="post" action="${link(base, '/logout')}"><button class="ghost" type="submit">Log out</button></form>
+    <div class="header-actions">
+      <a class="back-link" href="/">Back to main site</a>
+      <form method="post" action="${link(base, '/logout')}"><button class="ghost" type="submit">Log out</button></form>
+    </div>
   </header>`;
 
   if (!guild) {
