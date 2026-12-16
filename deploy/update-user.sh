@@ -64,8 +64,10 @@ if grep -qx 'WEB_BASE_PATH=/' "$ENV_FILE" && grep -qx 'WEB_PUBLIC_URL=https://co
   sed -i 's|^WEB_PUBLIC_URL=.*|WEB_PUBLIC_URL=https://combined-command.com/sentinel|' "$ENV_FILE"
   printf 'Moved the settings page to /sentinel.\n'
 fi
+# Make a token only when there is no Discord login and no token line at all.
+# An empty WEB_ADMIN_TOKEN= line is a choice: token login stays off.
 token_created=0
-if ! grep -q '^WEB_ADMIN_TOKEN=.\+' "$ENV_FILE"; then
+if ! grep -q '^WEB_ADMIN_TOKEN=' "$ENV_FILE" && ! grep -q '^DISCORD_CLIENT_SECRET=.\+' "$ENV_FILE"; then
   ADMIN_TOKEN="$("$NODE_BIN" -e "import('node:crypto').then(c=>process.stdout.write(c.randomBytes(24).toString('hex')))")"
   set_env WEB_ADMIN_TOKEN "$ADMIN_TOKEN"
   printf 'Created the login token for the settings page.\n'
