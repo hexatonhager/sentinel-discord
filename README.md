@@ -6,7 +6,7 @@ A Discord bot that moderates a server automatically and reports live server heal
 - **Raid protection**: detects join floods, then times out new accounts while the raid lasts.
 - **Live health**: `/stats` shows bot status, gateway ping, CPU, memory, uptime, message rate, error count, member counts, boosts and how much protection is configured.
 - **Health endpoint**: `GET /health` returns JSON for Uptime Kuma, Better Stack or your own monitor.
-- **Settings page**: a small web page at `/sentinel` on your domain, for every setting, with the same live health numbers. Log in with Discord (Manage Server) or with an admin token.
+- **Settings page**: a small web page at `/sentinel` on your domain, for every setting, with the same live health numbers. Log in with Discord (Manage Server) or with an admin token, then turn the token off so Discord is the only way in.
 - **Install check**: `npm run verify` proves that the token, the intents and the bot permissions are correct, and names the fix when they are not.
 - **Stat channels**: optional voice/text channel names that update every 10 minutes.
 - **Moderation tools**: `/warn`, `/warnings`, `/unwarn`, `/timeout`, `/kick`, `/ban`, `/purge`, `/raidmode`.
@@ -29,7 +29,7 @@ The full runbook, including the Discord application setup and the invite URL, is
 
 The no-root installer keeps the bot online after logout and after a reboot. It uses cron when lingering is off. No root is needed. See [Keep it online without root](#keep-it-online-without-root).
 
-To log in to the settings page with Discord, first put it on HTTPS, then run `bash ~/sentinel/deploy/set-discord-login.sh`. The domain steps are in [docs/DISCORD_LOGIN.md](docs/DISCORD_LOGIN.md).
+To log in to the settings page with Discord, first put it on HTTPS, then run `bash ~/sentinel/deploy/set-discord-login.sh`. After Discord login works, run `bash ~/sentinel/deploy/disable-token-login.sh` to turn the admin token off. The domain steps are in [docs/DISCORD_LOGIN.md](docs/DISCORD_LOGIN.md).
 
 ## Keep it online without root
 
@@ -164,6 +164,7 @@ deploy/
   autostart-user.sh   cron jobs: reboot, watchdog and daily update (no root)
   service-user.sh     start, stop, restart or status without root
   set-discord-login.sh  turn on Discord login (no root)
+  disable-token-login.sh  turn off token login; Discord only (no root)
   cloudflared-config.yml  Cloudflare Tunnel example
   sentinel.service    systemd unit
 docs/
