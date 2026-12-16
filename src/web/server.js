@@ -166,6 +166,14 @@ function hostnameOf(value) {
 }
 
 function crossSite(request) {
+  const fetchSite = String(request.headers['sec-fetch-site'] ?? '').trim().toLowerCase();
+  // Newer browsers state the relation themselves. A proxy cannot change it.
+  if (fetchSite === 'same-origin' || fetchSite === 'none') return false;
+  if (fetchSite === 'cross-site') {
+    logger.warn(`Cross-site block: sec-fetch-site=cross-site origin=${String(request.headers.origin ?? '-').slice(0, 80)}`);
+    return true;
+  }
+
   const origin = request.headers.origin;
   if (!origin) return false;
   const originHost = hostnameOf(origin);
