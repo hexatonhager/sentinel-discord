@@ -203,6 +203,16 @@ export function buildConfigEmbed(guild, settings) {
         inline: true,
       },
       {
+        name: 'Community tools',
+        value: [
+          `Welcome: ${settings.welcome.channelId ? `<#${settings.welcome.channelId}>` : '—'} · Leave: ${settings.welcome.leaveChannelId ? `<#${settings.welcome.leaveChannelId}>` : '—'}`,
+          `Join roles: ${fmt(settings.autoRoles.length)} · Role menus: ${fmt(settings.roleMenus.length)}`,
+          `Auto replies: ${fmt(settings.autoResponses.length)}`,
+          `Temp voice: ${settings.tempVoice.channelId ? `<#${settings.tempVoice.channelId}>` : '—'}`,
+        ].join('\n'),
+        inline: false,
+      },
+      {
         name: 'Warning escalation',
         value:
           settings.warnEscalation

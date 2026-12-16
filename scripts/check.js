@@ -7,9 +7,13 @@ import { protectionScore } from '../src/stats.js';
 import { ACTIONS, CHANNEL_TARGETS, LIMITS, TOGGLES, getByPath } from '../src/settings-schema.js';
 import { applySettingsForm } from '../src/web/forms.js';
 import { escapeHtml } from '../src/web/pages.js';
+import { canAssignRole, normalizeTrigger, parseColor, renderTemplate } from '../src/features/util.js';
 
 const commands = commandData();
-assert.ok(commands.length >= 8, 'expected at least 8 commands');
+assert.ok(commands.length >= 14, 'expected at least 14 commands');
+for (const name of ['build', 'welcome', 'autorole', 'autoresponder', 'rolemenu', 'tempvoice']) {
+  assert.ok(commands.some((command) => command.name === name), `missing command ${name}`);
+}
 for (const command of commands) {
   assert.equal(typeof command.name, 'string');
   assert.equal(typeof command.description, 'string');
@@ -98,4 +102,34 @@ assert.deepEqual(edited.automod.links.allowlist, ['example.com', 'test.com']);
 assert.ok(notes.length > 0, 'clamping must be reported');
 assert.equal(escapeHtml('<b>"x"</b>'), '&lt;b&gt;&quot;x&quot;&lt;/b&gt;');
 
-console.log(`ok: ${commands.length} commands, automod rules, settings form and health checks pass`);
+// Welcome/leave settings and the web panel channel fields cover the new options.
+assert.equal(DEFAULT_SETTINGS.welcome.channelId, null);
+assert.equal(DEFAULT_SETTINGS.welcome.leaveChannelId, null);
+const welcomeForm = new URLSearchParams();
+welcomeForm.set('channel_welcome', '123456789012345678');
+welcomeForm.set('channel_leave', '223456789012345678');
+applySettingsForm(edited, welcomeForm);
+assert.equal(edited.welcome.channelId, '123456789012345678');
+assert.equal(edited.welcome.leaveChannelId, '223456789012345678');
+
+// Community helpers.
+assert.equal(
+  renderTemplate('Hi {user} on {server} ({count}) {unknown}', { user: '<@1>', server: 'Test', count: 5 }),
+  'Hi <@1> on Test (5) {unknown}',
+);
+assert.equal(parseColor('#5865F2'), 0x5865f2);
+assert.equal(parseColor('red'), 0xed4245);
+assert.equal(parseColor('none'), null);
+assert.equal(parseColor('not-a-color'), undefined);
+assert.equal(normalizeTrigger('  Hello   THERE '), 'hello there');
+const fakeGuild = {
+  id: 'guild-1',
+  ownerId: 'owner-1',
+  members: { me: { id: 'bot-1', roles: { highest: { position: 5 } } } },
+};
+assert.equal(canAssignRole(fakeGuild, { id: 'role-1', managed: false, position: 4 }), true);
+assert.equal(canAssignRole(fakeGuild, { id: 'role-2', managed: false, position: 5 }), false);
+assert.equal(canAssignRole(fakeGuild, { id: 'guild-1', managed: false, position: 0 }), false);
+assert.equal(canAssignRole(fakeGuild, { id: 'role-3', managed: true, position: 1 }), false);
+
+console.log(`ok: ${commands.length} commands, automod rules, settings form, community tools and health checks pass`);

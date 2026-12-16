@@ -5,6 +5,7 @@ import { log } from './logger.js';
 import { store } from './store.js';
 import { health } from './health.js';
 import { setupAutomod } from './automod/index.js';
+import { setupFeatures } from './features/index.js';
 import { commandMap } from './commands/index.js';
 import { startHealthServer } from './http.js';
 import { startStatChannels, stopStatChannels } from './stats.js';
@@ -61,6 +62,7 @@ client.on(Events.InteractionCreate, (interaction) => {
 });
 
 setupAutomod(client);
+setupFeatures(client);
 
 process.on('unhandledRejection', (reason) => {
   health.recordError();

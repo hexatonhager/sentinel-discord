@@ -100,6 +100,25 @@ Node.js 20.6 or newer is required. Node.js 22 LTS is recommended.
 | `/timeout`, `/kick`, `/ban` | Moderate Members | Standard moderation |
 | `/purge` | Manage Messages | Bulk delete up to 100 messages |
 | `/raidmode` | Moderate Members | Manual raid mode on, off or status |
+| `/build channel` | Manage Server | Create a text, voice, category, announcement or forum channel |
+| `/build role` | Manage Server | Create a role with a color, hoist and mentionable options |
+| `/welcome set`, `leave`, `off`, `view` | Manage Server | Set welcome and leave messages and their channels |
+| `/autorole add`, `remove`, `list` | Manage Server | Choose roles that new members get on join |
+| `/autoresponder add`, `remove`, `list` | Manage Server | Reply automatically when someone types an exact message |
+| `/rolemenu create`, `delete`, `list` | Manage Server | Post a menu where members pick their own roles |
+| `/tempvoice set`, `off`, `view` | Manage Server | Set up join-to-create temporary voice rooms |
+
+### Permissions the bot needs
+
+- **View Channels**, **Send Messages**, **Embed Links**, **Read Message History**: talk in channels and post messages, role menus and welcome messages.
+- **Manage Messages**: automod deletes and `/purge`.
+- **Kick Members**, **Ban Members**, **Moderate Members**: moderation commands and warnings.
+- **Manage Channels**: `/build channel`, welcome/leave channel checks and temporary voice rooms.
+- **Manage Roles**: `/build role`, `/autorole` and `/rolemenu`.
+- **Move Members**: move a member into their new temporary voice room.
+- **Manage Server**: only needed for the admin commands to appear for server managers (Discord checks the user's permission, not the bot's).
+
+Keep the Sentinel bot role above any role it must give or take. For temporary voice rooms, the bot also needs View Channel on the join-to-create channel.
 
 ## How detection works
 
