@@ -572,6 +572,7 @@ function topbar({ base, user = null, logout = false }) {
   </div>
   <div class="topbar-actions">
     ${user && user.id !== 'token' ? `<span class="who">Signed in as ${escapeHtml(user.name)}</span>` : ''}
+    <a class="back-link" href="/admin.html">Admin panel</a>
     <a class="back-link" href="/">Main site</a>
     ${logout ? `<form method="post" action="${link(base, '/logout')}"><button class="ghost" type="submit">Log out</button></form>` : ''}
   </div>
