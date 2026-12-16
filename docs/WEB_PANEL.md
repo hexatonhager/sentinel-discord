@@ -125,8 +125,9 @@ A Discord session lasts 12 hours and ends at every bot restart. The 04:30
 update is a restart, so log in again after it.
 
 The admin token still works while `WEB_ADMIN_TOKEN` is set, under "Use the admin
-token instead". To turn token login off, set `WEB_ADMIN_TOKEN=` (empty) and
-restart. Do that only after Discord login works.
+token instead". After Discord login works, run
+`bash ~/sentinel/deploy/disable-token-login.sh` to turn the token off and make
+Discord the only way in. Daily updates keep it off.
 
 The bot log prints the redirect address it expects:
 
@@ -177,6 +178,8 @@ Warnings are kept.
 | A link on the page gives `404` | `WEB_BASE_PATH` is wrong for this address. `/` for a root name, `/sentinel` for the domain path |
 | Discord says `Invalid OAuth2 redirect_uri` | The portal value is not exactly the address in the log line |
 | No Discord button on the login page | The client secret or `WEB_PUBLIC_URL` is empty. Run `deploy/set-discord-login.sh` |
+| Only the admin token shows, no Discord | The client secret is not set. Run `deploy/set-discord-login.sh` |
+| Token box is gone, only Discord | That is right after `deploy/disable-token-login.sh`. Log in with Discord |
 | `That Discord account cannot change the settings` | The account needs Manage Server, or its user ID must be in `WEB_ADMIN_USER_IDS` |
 | `That login link is old or not from this site` | Start again from the login page. The link lives 10 minutes |
 | ngrok says `ERR_NGROK_4018` | The authtoken is wrong or revoked. Add the new one again |
