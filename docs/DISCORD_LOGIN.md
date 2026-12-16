@@ -61,8 +61,18 @@ choose **Copy User ID**.
 A Discord session lasts 12 hours. It also ends when the bot restarts, so the
 04:30 update logs everyone out. Log in again after it.
 
-The admin token still works while `WEB_ADMIN_TOKEN` is set. To turn it off, set
-`WEB_ADMIN_TOKEN=` (empty) and restart. Do that only after Discord login works.
+## Make Discord the only way in
+
+First log in with Discord in the browser and check that it works. The admin
+token still works while `WEB_ADMIN_TOKEN` is set. Then run:
+
+```bash
+bash ~/sentinel/deploy/disable-token-login.sh
+```
+
+The script empties `WEB_ADMIN_TOKEN`, restarts the bot, and checks the log. The
+login page then shows only **Log in with Discord**. Daily updates keep the token
+off. If Discord login is not ready, the script stops and changes nothing.
 
 ## No root on the web server? Use ngrok
 
