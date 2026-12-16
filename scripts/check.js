@@ -8,6 +8,7 @@ import { ACTIONS, CHANNEL_TARGETS, LIMITS, TOGGLES, getByPath } from '../src/set
 import { applySettingsForm } from '../src/web/forms.js';
 import { escapeHtml } from '../src/web/pages.js';
 import { canAssignRole, normalizeTrigger, parseColor, renderTemplate } from '../src/features/util.js';
+import { FACELIFT_PLAN } from '../src/features/facelift.js';
 
 const commands = commandData();
 assert.ok(commands.length >= 15, 'expected at least 15 commands');
@@ -131,5 +132,13 @@ assert.equal(canAssignRole(fakeGuild, { id: 'role-1', managed: false, position: 
 assert.equal(canAssignRole(fakeGuild, { id: 'role-2', managed: false, position: 5 }), false);
 assert.equal(canAssignRole(fakeGuild, { id: 'guild-1', managed: false, position: 0 }), false);
 assert.equal(canAssignRole(fakeGuild, { id: 'role-3', managed: true, position: 1 }), false);
+
+// The facelift includes the public member command list and the private admin command list.
+const faceliftChannelNames = FACELIFT_PLAN.categories.flatMap((category) => category.channels.map((channel) => channel.name));
+assert.ok(faceliftChannelNames.includes('commands'));
+assert.ok(faceliftChannelNames.includes('admin-commands'));
+const staffCategory = FACELIFT_PLAN.categories.find((category) => category.key === 'staff');
+assert.equal(staffCategory.private, true);
+assert.ok(staffCategory.channels.some((channel) => channel.name === 'admin-commands'));
 
 console.log(`ok: ${commands.length} commands, automod rules, settings form, community tools and health checks pass`);

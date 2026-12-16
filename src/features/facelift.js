@@ -42,6 +42,7 @@ export const FACELIFT_PLAN = {
           topic: 'News about the server and the games.',
         },
         { key: 'rules', name: 'rules', type: 'text', readOnly: true, topic: 'Server rules. Be kind and keep it clean.' },
+        { key: 'commands', name: 'commands', type: 'text', readOnly: true, topic: 'Commands every member can use.' },
         { key: 'roles', name: 'roles', type: 'text', readOnly: true, topic: 'Pick your roles from the menu.' },
       ],
     },
@@ -88,6 +89,7 @@ export const FACELIFT_PLAN = {
       name: '🛡️ STAFF',
       private: true,
       channels: [
+        { key: 'admin-commands', name: 'admin-commands', type: 'text', topic: 'Admin and moderator command list.' },
         { key: 'staff-chat', name: 'staff-chat', type: 'text', topic: 'Private talk for the staff team.' },
         { key: 'mod-log', name: 'mod-log', type: 'text', topic: 'Sentinel moderation log.' },
         { key: 'alerts', name: 'alerts', type: 'text', topic: 'Sentinel raid and moderation alerts.' },
@@ -391,7 +393,9 @@ export async function applyFacelift(guild, { actor = 'Sentinel' } = {}) {
   const channel = (name, kind) => findChannel(guild, name, kind);
   const welcome = channel('welcome', 'text');
   const rules = channel('rules', 'text');
+  const commandsChannel = channel('commands', 'text');
   const rolesChannel = channel('roles', 'text');
+  const adminCommandsChannel = channel('admin-commands', 'text');
   const introductions = channel('introductions', 'text');
   const bugs = channel('bug-reports', 'text');
   const suggestions = channel('suggestions', 'text');
@@ -423,6 +427,60 @@ export async function applyFacelift(guild, { actor = 'Sentinel' } = {}) {
     ].join('\n\n');
     const result = await postEmbed(rules, 'Server rules', description);
     if (result === 'posted') summary.posts.push('Rules in #rules');
+    else summary.postsSkipped += 1;
+  }
+
+  if (commandsChannel) {
+    const rolesMention = rolesChannel ? `<#${rolesChannel.id}>` : '#roles';
+    const description = [
+      '**Member slash commands**',
+      '• `/stats` — Show live health and activity stats for this server. Add `public:true` to show the result to everyone.',
+      '',
+      '**Other member tools**',
+      `• Role picker — Use the menu in ${rolesMention} to add or remove roles.`,
+      '• Automatic replies — Some messages get an automatic answer.',
+      '',
+      'Admin and moderator commands are listed in the staff area.',
+    ].join('\n');
+    const result = await postEmbed(commandsChannel, 'Member commands', description);
+    if (result === 'posted') summary.posts.push('Command list in #commands');
+    else summary.postsSkipped += 1;
+  }
+
+  if (adminCommandsChannel) {
+    const commandsMention = commandsChannel ? `<#${commandsChannel.id}>` : '#commands';
+    const description = [
+      '**Admin commands — need Manage Server**',
+      '• `/build channel` — Create a text, voice, category, announcement or forum channel.',
+      '• `/build role` — Create a role with a color, hoist and mentionable options.',
+      '• `/config view` — Show the current Sentinel settings.',
+      '• `/config toggle` — Turn an automod module on or off.',
+      '• `/config channel` — Set a log, alert, stat, welcome or leave channel.',
+      '• `/config limit` — Change a detection limit.',
+      '• `/config action` — Pick the punishment for a rule.',
+      '• `/config words` — Add, remove or list blocked words.',
+      '• `/config reset` — Put all settings back to defaults.',
+      '• `/welcome set`, `/welcome leave`, `/welcome off`, `/welcome view` — Welcome and leave messages.',
+      '• `/autorole add`, `/autorole remove`, `/autorole list` — Roles new members get on join.',
+      '• `/autoresponder add`, `/autoresponder remove`, `/autoresponder list` — Automatic replies.',
+      '• `/rolemenu create`, `/rolemenu delete`, `/rolemenu list` — Self-assign role menus.',
+      '• `/tempvoice set`, `/tempvoice off`, `/tempvoice view` — Temporary voice rooms.',
+      '• `/facelift` — Preview or run the full server setup.',
+      '',
+      '**Moderator commands — need Moderate Members**',
+      '• `/warn` — Warn a member and add a warning.',
+      '• `/warnings` — Show a member\'s warnings.',
+      '• `/unwarn` — Remove one warning or all warnings.',
+      '• `/timeout` — Put a member in time out.',
+      '• `/kick` — Kick a member.',
+      '• `/ban` — Ban a member.',
+      '• `/purge` — Delete up to 100 messages (also needs Manage Messages).',
+      '• `/raidmode` — Turn raid mode on, off or check status.',
+      '',
+      `Member commands are listed in ${commandsMention}.`,
+    ].join('\n');
+    const result = await postEmbed(adminCommandsChannel, 'Admin and moderator commands', description);
+    if (result === 'posted') summary.posts.push('Admin command list in #admin-commands');
     else summary.postsSkipped += 1;
   }
 
