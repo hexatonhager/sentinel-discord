@@ -13,6 +13,23 @@ export const DEFAULT_SETTINGS = {
     online: null,
     health: null,
   },
+  welcome: {
+    channelId: null,
+    message: 'Welcome {user} to **{server}**! You are member #{count}.',
+    leaveChannelId: null,
+    leaveMessage: '**{username}** left {server}.',
+  },
+  suggestionsChannelId: null,
+  autoRoles: [],
+  autoResponses: [],
+  roleMenus: [],
+  tempVoice: {
+    channelId: null,
+    nameTemplate: "{user}'s room",
+  },
+  facelift: {
+    appliedAt: null,
+  },
   automod: {
     spam: { enabled: true, maxMessages: 6, windowSeconds: 8, action: 'timeout', timeoutMinutes: 10 },
     duplicates: { enabled: true, maxDuplicates: 3, windowSeconds: 20, action: 'warn' },
@@ -51,7 +68,7 @@ export function mergeDefaults(defaults, value) {
 class Store {
   constructor() {
     this.file = join(config.dataDir, 'state.json');
-    this.state = { guilds: {}, warnings: {} };
+    this.state = { guilds: {}, warnings: {}, tempRooms: {} };
     this.timer = null;
     this.pending = null;
   }
@@ -63,6 +80,7 @@ class Store {
       this.state = {
         guilds: isPlainObject(parsed.guilds) ? parsed.guilds : {},
         warnings: isPlainObject(parsed.warnings) ? parsed.warnings : {},
+        tempRooms: isPlainObject(parsed.tempRooms) ? parsed.tempRooms : {},
       };
       log.info(`State loaded from ${this.file} (${Object.keys(this.state.guilds).length} guild(s)).`);
     } catch (error) {
@@ -107,6 +125,35 @@ class Store {
     delete perUser[userId];
     this.save();
     return count;
+  }
+
+  tempRooms() {
+    this.state.tempRooms ??= {};
+    return this.state.tempRooms;
+  }
+
+  tempRoom(channelId) {
+    return this.tempRooms()[channelId] ?? null;
+  }
+
+  tempRoomForOwner(guildId, ownerId) {
+    for (const [channelId, room] of Object.entries(this.tempRooms())) {
+      if (room.guildId === guildId && room.ownerId === ownerId) return { channelId, ...room };
+    }
+    return null;
+  }
+
+  addTempRoom(channelId, guildId, ownerId) {
+    this.tempRooms()[channelId] = { guildId, ownerId };
+    this.save();
+  }
+
+  removeTempRoom(channelId) {
+    const rooms = this.tempRooms();
+    if (!rooms[channelId]) return false;
+    delete rooms[channelId];
+    this.save();
+    return true;
   }
 
   reset(guildId) {
