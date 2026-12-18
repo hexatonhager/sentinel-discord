@@ -14,6 +14,7 @@ import {
 } from './discord.js';
 import { applySettingsForm, textChannels } from './forms.js';
 import { link, renderDashboard, renderLogin } from './pages.js';
+import { adminApiReady, createAdminApi } from './admin-api.js';
 
 const logger = log.child('web');
 const SESSION_HOURS = 12;
@@ -206,12 +207,17 @@ function stripBase(pathname) {
 export function startWebServer(client) {
   if (!config.webPort) return null;
 
-  if (!tokenLoginReady && !discordLoginReady) {
+  const apiReady = adminApiReady();
+  if (!tokenLoginReady && !discordLoginReady && !apiReady) {
     logger.warn(
       'WEB_PORT is set but no login method is ready. Set DISCORD_CLIENT_SECRET for Discord login, ' +
+        'ADMIN_API_TOKEN with 16 or more characters for the admin API, ' +
         'or WEB_ADMIN_TOKEN with 16 or more characters. The web panel is off.',
     );
     return null;
+  }
+  if (apiReady) {
+    logger.info(`Admin API is on at ${link(config.webBasePath, '/api/admin/')}`);
   }
 
   if (discordLoginReady) {
@@ -219,6 +225,8 @@ export function startWebServer(client) {
   } else {
     logger.warn('Discord login is off. Set DISCORD_CLIENT_SECRET to turn it on.');
   }
+
+  const handleAdminApi = createAdminApi(client);
 
   const server = createServer((request, response) => {
     handle(request, response).catch((error) => {
@@ -233,6 +241,12 @@ export function startWebServer(client) {
     const route = stripBase(url.pathname);
     if (route === null) {
       sendHtml(response, 404, 'Not found.');
+      return;
+    }
+
+    // JSON admin API for the Command Room server. Token auth, never cookies.
+    if (route === '/api/admin' || route.startsWith('/api/admin/')) {
+      await handleAdminApi(request, response, route, url);
       return;
     }
 

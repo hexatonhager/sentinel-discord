@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
 import { commandData } from '../src/commands/index.js';
 import { DEFAULT_SETTINGS, mergeDefaults } from '../src/store.js';
 import { checkMessage, resetHistory } from '../src/automod/rules.js';
@@ -7,6 +8,8 @@ import { protectionScore } from '../src/stats.js';
 import { ACTIONS, CHANNEL_TARGETS, LIMITS, TOGGLES, getByPath } from '../src/settings-schema.js';
 import { applySettingsForm } from '../src/web/forms.js';
 import { escapeHtml } from '../src/web/pages.js';
+import { adminApiReady, createAdminApi, tokenMatches, validateSendPayload } from '../src/web/admin-api.js';
+import { clearModerationEvents, recentModerationEvents, recordModerationEvent } from '../src/moderation-log.js';
 
 const commands = commandData();
 assert.ok(commands.length >= 8, 'expected at least 8 commands');
@@ -98,4 +101,189 @@ assert.deepEqual(edited.automod.links.allowlist, ['example.com', 'test.com']);
 assert.ok(notes.length > 0, 'clamping must be reported');
 assert.equal(escapeHtml('<b>"x"</b>'), '&lt;b&gt;&quot;x&quot;&lt;/b&gt;');
 
-console.log(`ok: ${commands.length} commands, automod rules, settings form and health checks pass`);
+// ---- admin JSON API (used by the Command Room server) ----------------------
+const apiToken = 'test-admin-token-123456';
+assert.equal(adminApiReady(apiToken), true);
+assert.equal(adminApiReady('short'), false);
+assert.equal(tokenMatches(apiToken, apiToken), true);
+assert.equal(tokenMatches('wrong', apiToken), false);
+assert.equal(tokenMatches('', apiToken), false);
+
+const sentMessages = [];
+const fakeChannel = {
+  id: '123456789012345678',
+  name: 'announcements',
+  guildId: '111111111111111111',
+  isTextBased: () => true,
+  send: async (payload) => {
+    sentMessages.push(payload);
+    return { id: '900000000000000001' };
+  },
+};
+const fakeVoice = {
+  id: '123456789012345679',
+  name: 'voice',
+  guildId: '111111111111111111',
+  isTextBased: () => false,
+};
+const fakeGuild = {
+  id: '111111111111111111',
+  name: 'Test Server',
+  memberCount: 7,
+  channels: { cache: new Map([[fakeChannel.id, fakeChannel], [fakeVoice.id, fakeVoice]]) },
+};
+const fakeClient = {
+  user: { id: 'bot' },
+  ws: { ping: 42 },
+  guilds: { cache: new Map([[fakeGuild.id, fakeGuild]]) },
+  channels: { cache: new Map([[fakeChannel.id, fakeChannel], [fakeVoice.id, fakeVoice]]) },
+};
+
+const api = createAdminApi(fakeClient, { token: apiToken, version: 'test' });
+const apiServer = createServer((request, response) => {
+  const url = new URL(request.url ?? '/', 'http://localhost');
+  api(request, response, url.pathname, url).catch(() => {
+    response.writeHead(500);
+    response.end();
+  });
+});
+await new Promise((resolve) => apiServer.listen(0, '127.0.0.1', resolve));
+const apiBase = `http://127.0.0.1:${apiServer.address().port}`;
+const apiHeaders = { 'x-sentinel-key': apiToken };
+
+async function postSend(body, headers = apiHeaders) {
+  return fetch(`${apiBase}/api/admin/send`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', ...headers },
+    body: JSON.stringify(body),
+  });
+}
+
+try {
+  // Status: auth is required, token or bearer works.
+  assert.equal((await fetch(`${apiBase}/api/admin/status`)).status, 401);
+  assert.equal(
+    (await fetch(`${apiBase}/api/admin/status`, { headers: { authorization: 'Bearer wrong' } })).status,
+    401,
+  );
+  const statusResponse = await fetch(`${apiBase}/api/admin/status`, {
+    headers: { authorization: `Bearer ${apiToken}` },
+  });
+  assert.equal(statusResponse.status, 200);
+  const statusBody = await statusResponse.json();
+  assert.equal(statusBody.online, true);
+  assert.equal(statusBody.pingMs, 42);
+  assert.equal(statusBody.members, 7);
+  assert.equal(statusBody.service, 'sentinel');
+  assert.equal(statusBody.version, 'test');
+  assert.equal(statusBody.lastError, null);
+
+  // Channels: only text channels, with guild names.
+  const channelsResponse = await fetch(`${apiBase}/api/admin/channels`, { headers: apiHeaders });
+  assert.equal(channelsResponse.status, 200);
+  const channelsBody = await channelsResponse.json();
+  assert.deepEqual(channelsBody.channels, [
+    { id: fakeChannel.id, name: 'announcements', guildId: fakeGuild.id, guildName: 'Test Server' },
+  ]);
+
+  // Send needs a valid channel and text, and never pings anyone.
+  assert.equal((await postSend({ text: 'hello' })).status, 400);
+  assert.equal((await postSend({ channel_id: fakeChannel.id })).status, 400);
+  assert.equal((await postSend({ channel_id: fakeChannel.id, text: '   ' })).status, 400);
+  assert.equal((await postSend({ channel_id: 'abc', text: 'hello' })).status, 400);
+  assert.equal((await postSend({ channel_id: fakeChannel.id, text: 'x'.repeat(2001) })).status, 400);
+  assert.equal((await postSend({ channel_id: '999999999999999999', text: 'hello' })).status, 404);
+  assert.equal((await postSend({ channel_id: fakeVoice.id, text: 'hello' })).status, 400);
+  assert.equal((await postSend({ channel_id: fakeChannel.id, text: 'hi' }, { 'x-sentinel-key': 'wrong' })).status, 401);
+  assert.equal(sentMessages.length, 0);
+  const sendResponse = await postSend({ channel_id: fakeChannel.id, text: '  Server restart at 20:00 UTC  ' });
+  assert.equal(sendResponse.status, 200);
+  const sendBody = await sendResponse.json();
+  assert.equal(sendBody.ok, true);
+  assert.equal(sendBody.message_id, '900000000000000001');
+  assert.equal(sentMessages.length, 1);
+  assert.deepEqual(sentMessages[0], {
+    content: 'Server restart at 20:00 UTC',
+    allowedMentions: { parse: [] },
+  });
+  const wrongType = await fetch(`${apiBase}/api/admin/send`, {
+    method: 'POST',
+    headers: { ...apiHeaders, 'content-type': 'text/plain' },
+    body: 'x',
+  });
+  assert.equal(wrongType.status, 415);
+
+  // Moderation log: newest first, only clean fields, limit works.
+  clearModerationEvents();
+  recordModerationEvent({
+    source: 'automod',
+    action: 'delete',
+    rule: 'invites',
+    username: 'spammer#1',
+    userId: '5',
+    channelId: '6',
+    guildId: '7',
+    detail: 'Message removed',
+    secret: 'never copy this',
+  });
+  recordModerationEvent({
+    source: 'moderation',
+    action: 'warn',
+    username: 'buffy#2',
+    userId: '8',
+    guildId: '7',
+    detail: 'Warning 1: off topic',
+  });
+  recordModerationEvent({
+    source: 'automod',
+    action: 'timeout',
+    rule: 'spam',
+    username: 'spammer#3',
+    userId: '9',
+    guildId: '7',
+    detail: 'Timed out for 10 minutes',
+  });
+  const moderationResponse = await fetch(`${apiBase}/api/admin/moderation?limit=2`, {
+    headers: apiHeaders,
+  });
+  assert.equal(moderationResponse.status, 200);
+  const moderationBody = await moderationResponse.json();
+  assert.equal(moderationBody.events.length, 2);
+  assert.equal(moderationBody.events[0].action, 'timeout');
+  assert.equal(moderationBody.events[1].action, 'warn');
+  assert.equal(moderationBody.events[0].rule, 'spam');
+  assert.equal('secret' in moderationBody.events[1], false);
+  assert.equal((await fetch(`${apiBase}/api/admin/moderation?limit=abc`, { headers: apiHeaders })).status, 400);
+  assert.equal((await fetch(`${apiBase}/api/admin/nope`, { headers: apiHeaders })).status, 404);
+
+  // Health keeps the last error message for the status screen.
+  health.recordError('Discord API timeout (test)');
+  const afterError = await (await fetch(`${apiBase}/api/admin/status`, { headers: apiHeaders })).json();
+  assert.equal(afterError.lastError.message, 'Discord API timeout (test)');
+  assert.ok(afterError.lastError.at);
+  assert.ok(afterError.recentErrors >= 1);
+
+  // API is off when no admin token is configured.
+  const offApi = createAdminApi(fakeClient, { token: '' });
+  let offStatus = 0;
+  await offApi(
+    { method: 'GET', headers: {} },
+    {
+      writeHead(status) {
+        offStatus = status;
+      },
+      end() {},
+    },
+    '/api/admin/status',
+    new URL('http://localhost/api/admin/status'),
+  );
+  assert.equal(offStatus, 503);
+  assert.throws(() => validateSendPayload({ channel_id: fakeChannel.id, text: '' }), /cannot be empty/);
+  assert.equal(recentModerationEvents(1).length, 1);
+} finally {
+  await new Promise((resolve) => apiServer.close(resolve));
+}
+
+console.log(
+  `ok: ${commands.length} commands, automod rules, settings form, health checks and admin API pass`,
+);

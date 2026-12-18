@@ -6,6 +6,7 @@ A Discord bot that moderates a server automatically and reports live server heal
 - **Raid protection**: detects join floods, then times out new accounts while the raid lasts.
 - **Live health**: `/stats` shows bot status, gateway ping, CPU, memory, uptime, message rate, error count, member counts, boosts and how much protection is configured.
 - **Health endpoint**: `GET /health` returns JSON for Uptime Kuma, Better Stack or your own monitor.
+- **Admin JSON API**: optional token-protected routes under `/api/admin/` for status, channels, sending a message as the bot and recent moderation events. Used by the Command Room Android app. See [docs/ADMIN_API.md](docs/ADMIN_API.md).
 - **Settings page**: a small web page at `/sentinel` on your domain, for every setting, with the same live health numbers. Log in with Discord (Manage Server) or with an admin token, then turn the token off so Discord is the only way in.
 - **Install check**: `npm run verify` proves that the token, the intents and the bot permissions are correct, and names the fix when they are not.
 - **Stat channels**: optional voice/text channel names that update every 10 minutes.
@@ -75,6 +76,7 @@ Node.js 20.6 or newer is required. Node.js 22 LTS is recommended.
 | `WEB_PORT` | `0` | Port for the settings page. The installers set `8081` |
 | `WEB_HOST` | `127.0.0.1` | Address for the settings page. Keep it on localhost |
 | `WEB_ADMIN_TOKEN` | empty | Token login for the settings page, 16+ characters. Optional when Discord login is on |
+| `ADMIN_API_TOKEN` | empty | Token for the JSON admin API (`/api/admin/...`), 16+ characters. Empty turns the API off. See [docs/ADMIN_API.md](docs/ADMIN_API.md) |
 | `WEB_PUBLIC_URL` | empty | Address shown in the page. It does not change the server |
 | `WEB_BASE_PATH` | `/` | Path prefix when a proxy mounts the page under a path. The installers set `/sentinel` |
 | `STATS_INTERVAL_SECONDS` | `600` | Stat channel refresh interval, minimum 600 |
@@ -142,8 +144,10 @@ src/
   http.js             /health endpoint
   intents.js          gateway intents shared with the check
   settings-schema.js  the editable settings, used by /config and the panel
+  moderation-log.js   newest 100 moderation events in memory, for the admin API
   web/
     server.js         settings page: login, save, reset
+    admin-api.js      JSON admin API: status, channels, send, moderation
     discord.js        Discord OAuth login
     pages.js          HTML for the page
     forms.js          form validation
@@ -170,6 +174,7 @@ deploy/
 docs/
   SSH_INSTALL.md      full deployment runbook
   WEB_PANEL.md        settings page, domain and security
+  ADMIN_API.md        JSON admin API (status, channels, send, moderation)
   DISCORD_LOGIN.md    Discord login and the redirect address
 ```
 
@@ -179,7 +184,7 @@ docs/
 npm run check
 ```
 
-This tests the command registry, the detection rules, the settings form and the health score without a token.
+This tests the command registry, the detection rules, the settings form, the health score and the admin JSON API without a token.
 
 To prove that the real bot can log in and use its permissions:
 

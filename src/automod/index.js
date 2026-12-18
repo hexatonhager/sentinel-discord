@@ -1,6 +1,7 @@
 import { EmbedBuilder, Events, PermissionFlagsBits } from 'discord.js';
 import { store } from '../store.js';
 import { health } from '../health.js';
+import { recordModerationEvent } from '../moderation-log.js';
 import { log } from '../logger.js';
 import { COLORS } from '../theme.js';
 import { applyViolation, sendAlert } from './actions.js';
@@ -64,7 +65,7 @@ async function onMessage(message) {
     violation,
     settings,
   }).catch((error) => {
-    health.recordError();
+    health.recordError(error.message);
     logger.error(`Automod failed: ${error.stack ?? error.message}`);
   });
 }
@@ -87,6 +88,13 @@ async function onMemberAdd(member) {
     setRaid(member.guild.id, raid.lockdownMinutes);
     health.record('raids');
     logger.warn(`Raid detected in ${member.guild.name} (${recent.length} joins in 60s).`);
+    recordModerationEvent({
+      source: 'automod',
+      action: 'raidmode',
+      rule: 'raid',
+      guildId: member.guild.id,
+      detail: `Raid mode enabled: ${recent.length} joins in 60 seconds`,
+    });
 
     const embed = new EmbedBuilder()
       .setColor(COLORS.bad)
@@ -113,6 +121,15 @@ async function onMemberAdd(member) {
         .setDescription(`Timed out **${member.user.tag}** for 10 minutes.\nAccount age: ${ageDays.toFixed(1)} days.`)
         .setTimestamp();
       await sendAlert(member.guild, settings, embed);
+      recordModerationEvent({
+        source: 'automod',
+        action: 'timeout',
+        rule: 'raid',
+        username: member.user.tag,
+        userId: member.id,
+        guildId: member.guild.id,
+        detail: `New account during raid, ${ageDays.toFixed(1)} days old`,
+      });
     }
   }
 }
@@ -124,14 +141,14 @@ function onMemberRemove() {
 export function setupAutomod(client) {
   client.on(Events.MessageCreate, (message) => {
     onMessage(message).catch((error) => {
-      health.recordError();
+      health.recordError(error.message);
       logger.error(`Message handler failed: ${error.stack ?? error.message}`);
     });
   });
 
   client.on(Events.GuildMemberAdd, (member) => {
     onMemberAdd(member).catch((error) => {
-      health.recordError();
+      health.recordError(error.message);
       logger.error(`Join handler failed: ${error.stack ?? error.message}`);
     });
   });

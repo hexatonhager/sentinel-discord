@@ -28,6 +28,7 @@ export const config = {
   webPort: toInt(process.env.WEB_PORT, 0),
   webHost: (process.env.WEB_HOST || '127.0.0.1').trim(),
   webAdminToken: (process.env.WEB_ADMIN_TOKEN || '').trim(),
+  adminApiToken: (process.env.ADMIN_API_TOKEN || '').trim(),
   webPublicUrl: (process.env.WEB_PUBLIC_URL || '').trim(),
   webBasePath: normalizeBasePath(process.env.WEB_BASE_PATH),
   discordClientSecret: (process.env.DISCORD_CLIENT_SECRET || '').trim(),

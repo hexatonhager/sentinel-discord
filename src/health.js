@@ -24,6 +24,7 @@ export class HealthMonitor {
     this.cpuSample = this.#readCpu();
     this.minuteBuckets = new Map();
     this.errorTimes = [];
+    this.lastError = null;
     this.timer = null;
   }
 
@@ -61,10 +62,14 @@ export class HealthMonitor {
     if (Object.hasOwn(this.counters, counter)) this.counters[counter] += amount;
   }
 
-  recordError() {
+  recordError(message = null) {
     this.counters.errors += 1;
     this.errorTimes.push(Date.now());
     this.#pruneErrors();
+    if (message) {
+      const text = String(message).replace(/\s+/g, ' ').trim().slice(0, 300);
+      if (text) this.lastError = { message: text, at: new Date().toISOString() };
+    }
   }
 
   #pruneErrors() {
@@ -160,6 +165,7 @@ export class HealthMonitor {
       counters: { ...this.counters },
       messagesPerMinute: this.messagesPerMinute(),
       recentErrors: this.recentErrors(),
+      lastError: this.lastError ? { ...this.lastError } : null,
       startedAt: new Date(this.startedAt).toISOString(),
       node: process.version,
       platform: `${process.platform}/${process.arch}`,

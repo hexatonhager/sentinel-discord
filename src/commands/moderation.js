@@ -5,6 +5,7 @@ import {
   SlashCommandBuilder,
 } from 'discord.js';
 import { store } from '../store.js';
+import { recordModerationEvent } from '../moderation-log.js';
 import { COLORS } from '../theme.js';
 import { fmt, formatMinutes, truncate } from '../format.js';
 import { addWarning, banMember, kickMember, sendAlert, timeoutMember } from '../automod/actions.js';
@@ -148,6 +149,14 @@ const timeoutCommand = {
     const minutes = interaction.options.getInteger('minutes', true);
     const reason = interaction.options.getString('reason') ?? 'No reason given';
     const outcome = await timeoutMember(interaction.guild, member, minutes, `${reason} (by ${interaction.user.tag})`);
+    recordModerationEvent({
+      source: 'moderation',
+      action: 'timeout',
+      username: member.user.tag,
+      userId: member.id,
+      guildId: interaction.guild.id,
+      detail: `${formatMinutes(minutes)}: ${reason}`,
+    });
 
     const settings = store.settings(interaction.guild.id);
     await sendAlert(
@@ -192,6 +201,15 @@ async function handleRemoval(interaction, kind) {
     const deleteDays = interaction.options.getInteger('delete_days') ?? 0;
     outcome = await banMember(interaction.guild, user.id, fullReason, deleteDays);
   }
+
+  recordModerationEvent({
+    source: 'moderation',
+    action: kind,
+    username: user.tag,
+    userId: user.id,
+    guildId: interaction.guild.id,
+    detail: reason,
+  });
 
   await sendAlert(
     interaction.guild,
@@ -272,6 +290,15 @@ const purgeCommand = {
     const deleted = await interaction.channel.bulkDelete(messages, true).catch(() => null);
     if (!deleted) return interaction.editReply('I could not delete these messages. Check my Manage Messages permission.');
 
+    recordModerationEvent({
+      source: 'moderation',
+      action: 'purge',
+      username: interaction.user.tag,
+      userId: interaction.user.id,
+      channelId: interaction.channelId,
+      guildId: interaction.guildId,
+      detail: `Deleted ${fmt(deleted.size)} message(s)`,
+    });
     return interaction.editReply(`Deleted ${fmt(deleted.size)} message(s).`);
   },
 };
@@ -307,11 +334,27 @@ const raidModeCommand = {
 
     if (state === 'off') {
       setRaid(interaction.guild.id, 0);
+      recordModerationEvent({
+        source: 'moderation',
+        action: 'raidmode',
+        username: interaction.user.tag,
+        userId: interaction.user.id,
+        guildId: interaction.guild.id,
+        detail: 'Raid mode turned off',
+      });
       return interaction.editReply('Raid mode is now **off**.');
     }
 
     const minutes = interaction.options.getInteger('minutes') ?? 30;
     const until = setRaid(interaction.guild.id, minutes);
+    recordModerationEvent({
+      source: 'moderation',
+      action: 'raidmode',
+      username: interaction.user.tag,
+      userId: interaction.user.id,
+      guildId: interaction.guild.id,
+      detail: `Raid mode on for ${formatMinutes(minutes)}`,
+    });
     await sendAlert(
       interaction.guild,
       settings,

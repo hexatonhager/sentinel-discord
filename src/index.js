@@ -52,7 +52,7 @@ client.on(Events.InteractionCreate, (interaction) => {
   health.record('commands');
 
   command.execute(interaction).catch(async (error) => {
-    health.recordError();
+    health.recordError(error?.message ?? String(error));
     log.error(`/${interaction.commandName} failed: ${error.stack ?? error.message}`);
     const payload = { content: 'That command failed. The error was logged.', flags: MessageFlags.Ephemeral };
     if (interaction.deferred || interaction.replied) await interaction.followUp(payload).catch(() => {});
@@ -63,13 +63,13 @@ client.on(Events.InteractionCreate, (interaction) => {
 setupAutomod(client);
 
 process.on('unhandledRejection', (reason) => {
-  health.recordError();
+  health.recordError(reason?.message ?? String(reason));
   log.error(`Unhandled rejection: ${reason?.stack ?? reason}`);
 });
 
 process.on('uncaughtException', (error) => {
-  health.recordError();
-  log.error(`Uncaught exception: ${error?.stack ?? error.message}`);
+  health.recordError(error?.message ?? String(error));
+  log.error(`Uncaught exception: ${error.stack ?? error.message}`);
 });
 
 let shuttingDown = false;
@@ -93,7 +93,7 @@ process.on('SIGTERM', () => shutdown('SIGTERM'));
 try {
   await client.login(config.token);
 } catch (error) {
-  health.recordError();
+  health.recordError(error.message);
   log.error(`Login failed: ${error.message}`);
   if (String(error.message).toLowerCase().includes('disallowed intents')) {
     log.error('Enable "SERVER MEMBERS INTENT" and "MESSAGE CONTENT INTENT" in the Discord Developer Portal.');

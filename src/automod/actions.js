@@ -2,6 +2,7 @@ import { EmbedBuilder, PermissionFlagsBits } from 'discord.js';
 import { health } from '../health.js';
 import { log } from '../logger.js';
 import { store } from '../store.js';
+import { recordModerationEvent } from '../moderation-log.js';
 import { COLORS } from '../theme.js';
 import { formatMinutes, truncate } from '../format.js';
 
@@ -87,6 +88,16 @@ export async function addWarning({
 }) {
   const list = store.addWarning(guild.id, userId, { reason, moderatorId, source });
   health.record('warns');
+  if (source === 'manual') {
+    recordModerationEvent({
+      source: 'moderation',
+      action: 'warn',
+      username: member?.user?.tag ?? userId,
+      userId,
+      guildId: guild.id,
+      detail: `Warning ${list.length}: ${reason}`,
+    });
+  }
 
   if (member) {
     await notifyMember(
@@ -194,5 +205,15 @@ export async function applyViolation({ guild, member, message, violation, settin
 
   await sendModLog(guild, settings, embed);
   health.record('violations');
+  recordModerationEvent({
+    source: 'automod',
+    action,
+    rule,
+    username: member?.user?.tag ?? 'Unknown',
+    userId: member?.id ?? null,
+    channelId: message?.channelId ?? null,
+    guildId: guild.id,
+    detail: outcome,
+  });
   return outcome;
 }

@@ -27,6 +27,7 @@ export function startHealthServer(client) {
           members: client.guilds.cache.reduce((sum, guild) => sum + (guild.memberCount ?? 0), 0),
           cpuPercent: snapshot.cpuPercent,
           memoryMb: Math.round(snapshot.memory.rss / 1_048_576),
+          lastError: snapshot.lastError,
           counters: snapshot.counters,
           node: snapshot.node,
           startedAt: snapshot.startedAt,
